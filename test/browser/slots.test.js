@@ -23,6 +23,7 @@ test.describe('Component slots', () => {
         test('exposes slot definitions without overriding the native slot property', async ({ page }) => {
             await defineComponent(page, 'x-component', 'XComponent', '<div><slot name="title"></slot></div>');
             const component = await mountComponent(page, '<x-component slot="outer"><h1 slot="title">Title</h1></x-component>');
+            await waitForComponent(page, component);
 
             const result = await component.evaluate((element) => ({
                 assignedCount: element.getSlot('title').assigned().length,
