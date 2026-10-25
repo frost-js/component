@@ -3,7 +3,7 @@
   typeof define === 'function' && define.amd ? define([], factory) :
   (global = typeof globalThis !== 'undefined' ? globalThis : global || self, (global.Component = factory()));
 })(this, function() {
-//#region node_modules/@fr0st/state/dist/frost-state.esm.js
+// node_modules/@fr0st/state/dist/frost-state.esm.js
 /**
 	* Creates a callable instance without runtime code generation.
 	* Returning a function lets subclasses initialize their fields on it.
@@ -454,8 +454,7 @@
 		}
 	};
 
-//#endregion
-//#region src/helpers.js
+// src/helpers.js
 /** @import { default as Component } from './component.js'; */
 	/** The component that owns a rendered DOM element. */
 	var componentSymbol = Symbol("component");
@@ -642,8 +641,7 @@
 		return null;
 	}
 
-//#endregion
-//#region src/dom-region.js
+// src/dom-region.js
 /**
 	* Keeps a group of DOM nodes between stable comment markers.
 	*/
@@ -698,8 +696,7 @@
 		}
 	};
 
-//#endregion
-//#region src/effect-scope.js
+// src/effect-scope.js
 /** @import { default as Component } from './component.js'; */
 	/**
 	* Owns the execution context and cleanup callbacks for a group of bindings.
@@ -795,8 +792,7 @@
 		}
 	};
 
-//#endregion
-//#region src/evaluator.js
+// src/evaluator.js
 /** @import { default as Component } from './component.js'; */
 	var functionCache = /* @__PURE__ */ new Map();
 	/**
@@ -864,8 +860,7 @@
 		return () => component.state(expression, defaultValue).value;
 	}
 
-//#endregion
-//#region src/state.js
+// src/state.js
 /** @import { default as Component } from './component.js'; */
 	var initialStates = /* @__PURE__ */ new WeakMap();
 	/**
@@ -911,8 +906,7 @@
 		if (initialState) component.state.set(initialState);
 	}
 
-//#endregion
-//#region src/blocks.js
+// src/blocks.js
 /** @import { default as Component } from './component.js'; */
 	/**
 	* @typedef {object} ConditionalCase
@@ -1143,8 +1137,7 @@
 		}
 	}
 
-//#endregion
-//#region src/bind.js
+// src/bind.js
 /** @import { default as Component } from './component.js'; */
 	/**
 	* Boolean attributes defined by the HTML standard.
@@ -1572,8 +1565,7 @@
 		});
 	}
 
-//#endregion
-//#region src/element.js
+// src/element.js
 /**
 	* Collects elements keyed by `x:key`.
 	* @param {Element} element The element to scan for keys.
@@ -1594,8 +1586,7 @@
 		return result;
 	}
 
-//#endregion
-//#region src/shadow-assets.js
+// src/shadow-assets.js
 /** @import { default as Component } from './component.js'; */
 	/**
 	* @typedef {object} ShadowAssets
@@ -1633,8 +1624,7 @@
 		});
 	}
 
-//#endregion
-//#region src/slots.js
+// src/slots.js
 /** @import { default as Component } from './component.js'; */
 	/**
 	* @typedef {object} SlotDefinition
@@ -1752,8 +1742,7 @@
 		}
 	}
 
-//#endregion
-//#region src/component.js
+// src/component.js
 /** @import { SlotDefinition } from './slots.js'; */
 	/**
 	* Base custom element class for Frost components.
@@ -2099,8 +2088,7 @@
 		}
 	};
 
-//#endregion
-//#region src/loader.js
+// src/loader.js
 	var loadedScripts = /* @__PURE__ */ new Map();
 	var loadedStylesheets = /* @__PURE__ */ new Map();
 	var loadingComponents = /* @__PURE__ */ new Set();
@@ -2250,8 +2238,7 @@
 		}
 	}
 
-//#endregion
-//#region src/suspense.js
+// src/suspense.js
 /**
 	* Provides fallback content while child components load.
 	*/
@@ -2289,8 +2276,7 @@
 		}
 	};
 
-//#endregion
-//#region src/observer.js
+// src/observer.js
 	var mountedComponents = /* @__PURE__ */ new WeakSet();
 	var observedNodes = /* @__PURE__ */ new WeakSet();
 	var observedShadowRoots = /* @__PURE__ */ new WeakSet();
@@ -2433,12 +2419,10 @@
 		}
 	}
 
-//#endregion
-//#region src/index.js
+// src/index.js
 	Component.bootstrap = bootstrap;
 	var src_default = Component;
 
-//#endregion
 return src_default;
 });
 //# sourceMappingURL=frost-component.js.map

@@ -1,6 +1,6 @@
 import { StateStore, useEffect, useState } from "@fr0st/state";
 
-//#region src/helpers.js
+// src/helpers.js
 /** @import { default as Component } from './component.js'; */
 /** The component that owns a rendered DOM element. */
 var componentSymbol = Symbol("component");
@@ -187,8 +187,7 @@ function findPropertyOwner(target, property, { includeSelf = true, stopAt = Obje
 	return null;
 }
 
-//#endregion
-//#region src/dom-region.js
+// src/dom-region.js
 /**
 * Keeps a group of DOM nodes between stable comment markers.
 */
@@ -243,8 +242,7 @@ var DOMRegion = class {
 	}
 };
 
-//#endregion
-//#region src/effect-scope.js
+// src/effect-scope.js
 /** @import { default as Component } from './component.js'; */
 /**
 * Owns the execution context and cleanup callbacks for a group of bindings.
@@ -340,8 +338,7 @@ var EffectScope = class {
 	}
 };
 
-//#endregion
-//#region src/evaluator.js
+// src/evaluator.js
 /** @import { default as Component } from './component.js'; */
 var functionCache = /* @__PURE__ */ new Map();
 /**
@@ -409,8 +406,7 @@ function evaluator(component, expression, source = ["expression"], defaultValue)
 	return () => component.state(expression, defaultValue).value;
 }
 
-//#endregion
-//#region src/state.js
+// src/state.js
 /** @import { default as Component } from './component.js'; */
 var initialStates = /* @__PURE__ */ new WeakMap();
 /**
@@ -456,8 +452,7 @@ function parseState(component) {
 	if (initialState) component.state.set(initialState);
 }
 
-//#endregion
-//#region src/blocks.js
+// src/blocks.js
 /** @import { default as Component } from './component.js'; */
 /**
 * @typedef {object} ConditionalCase
@@ -688,8 +683,7 @@ function processLoops(component, loops) {
 	}
 }
 
-//#endregion
-//#region src/bind.js
+// src/bind.js
 /** @import { default as Component } from './component.js'; */
 /**
 * Boolean attributes defined by the HTML standard.
@@ -1117,8 +1111,7 @@ function bindText(component, node) {
 	});
 }
 
-//#endregion
-//#region src/element.js
+// src/element.js
 /**
 * Collects elements keyed by `x:key`.
 * @param {Element} element The element to scan for keys.
@@ -1139,8 +1132,7 @@ function parseElements(element) {
 	return result;
 }
 
-//#endregion
-//#region src/shadow-assets.js
+// src/shadow-assets.js
 /** @import { default as Component } from './component.js'; */
 /**
 * @typedef {object} ShadowAssets
@@ -1178,8 +1170,7 @@ function setShadowAssets(ComponentClass, { styleBlocks = [], stylesheets = [] } 
 	});
 }
 
-//#endregion
-//#region src/slots.js
+// src/slots.js
 /** @import { default as Component } from './component.js'; */
 /**
 * @typedef {object} SlotDefinition
@@ -1297,8 +1288,7 @@ function processSlots(component) {
 	}
 }
 
-//#endregion
-//#region src/component.js
+// src/component.js
 /** @import { SlotDefinition } from './slots.js'; */
 /**
 * Base custom element class for Frost components.
@@ -1644,8 +1634,7 @@ var Component = class extends HTMLElement {
 	}
 };
 
-//#endregion
-//#region src/loader.js
+// src/loader.js
 var loadedScripts = /* @__PURE__ */ new Map();
 var loadedStylesheets = /* @__PURE__ */ new Map();
 var loadingComponents = /* @__PURE__ */ new Set();
@@ -1795,8 +1784,7 @@ function load(nodes, { baseUrl = null, extension = null } = {}) {
 	}
 }
 
-//#endregion
-//#region src/suspense.js
+// src/suspense.js
 /**
 * Provides fallback content while child components load.
 */
@@ -1834,8 +1822,7 @@ var Suspense = class extends Component {
 	}
 };
 
-//#endregion
-//#region src/observer.js
+// src/observer.js
 var mountedComponents = /* @__PURE__ */ new WeakSet();
 var observedNodes = /* @__PURE__ */ new WeakSet();
 var observedShadowRoots = /* @__PURE__ */ new WeakSet();
@@ -1978,11 +1965,9 @@ function bootstrap(options = {}) {
 	}
 }
 
-//#endregion
-//#region src/index.js
+// src/index.js
 Component.bootstrap = bootstrap;
 var src_default = Component;
 
-//#endregion
 export { src_default as default };
 //# sourceMappingURL=frost-component.esm.js.map
