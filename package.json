@@ -1,6 +1,6 @@
 {
     "name": "@fr0st/component",
-    "version": "3.0.3",
+    "version": "3.0.4",
     "private": false,
     "description": "Native JavaScript stateful web components with reactive bindings, slots, shadow DOM, suspense, and HTML template autoloading.",
     "keywords": [
@@ -57,10 +57,10 @@
         "test:ui": "playwright test --ui"
     },
     "dependencies": {
-        "@fr0st/state": "^1.1.4"
+        "@fr0st/state": "^1.1.5"
     },
     "devDependencies": {
-        "@fr0st/eslint-config": "^6.0.1",
+        "@fr0st/eslint-config": "^6.0.2",
         "@playwright/test": "^1.65.2",
         "eslint": "^10.16.0",
         "monocart-reporter": "2.14.1",
