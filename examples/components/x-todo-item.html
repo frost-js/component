@@ -18,6 +18,7 @@
         align-items: center;
         gap: 0.5em;
         cursor: pointer;
+        overflow-wrap: anywhere;
     }
 
     button {
@@ -34,5 +35,5 @@
         <input type="checkbox" x:bind="completed" @change="{ this.dispatch('toggle') }" />
         <span :style="{ this.state.completed ? 'text-decoration: line-through;' : '' }">{text}</span>
     </label>
-    <button @click.prevent="{ this.dispatch('remove') }">x</button>
+    <button aria-label="Remove task" @click.prevent="{ this.dispatch('remove') }">×</button>
 </li>

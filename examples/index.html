@@ -4,36 +4,75 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Frost Component Examples</title>
+    <title>Frost Component Demo</title>
     <script src="../dist/frost-component.js"></script>
     <style>
         body {
-            max-width: 36em;
-            margin: 2em auto;
-            padding: 0 1em;
-            font-family: sans-serif;
+            max-width: 44rem;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            color: #202640;
+            background: #f5f7fd;
+            font: 1rem/1.5 system-ui, sans-serif;
+        }
+
+        section {
+            margin-block: 1.5rem;
+            padding: 1.5rem;
+            background: white;
+            border: 1px solid #dee3f2;
+            border-radius: 1rem;
+        }
+
+        h1,
+        h2 {
+            margin: 0;
+        }
+
+        .counters {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+            gap: 1rem;
+        }
+
+        footer {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
         }
     </style>
 </head>
 
 <body>
-    <h1>Frost Component Examples</h1>
+    <main>
+        <h1>Frost Component</h1>
+        <p>Try two examples of reactive state in custom elements.</p>
 
-    <section>
-        <h2>Counter</h2>
-        <x-counter></x-counter>
-        <x-counter></x-counter>
-        <x-counter></x-counter>
-        <x-counter></x-counter>
-    </section>
+        <section>
+            <h2>Independent counters</h2>
+            <p>Each button uses the same template. Click one to change only its own count.</p>
+            <div class="counters">
+                <x-counter></x-counter>
+                <x-counter></x-counter>
+                <x-counter></x-counter>
+                <x-counter></x-counter>
+            </div>
+        </section>
 
-    <section>
-        <h2>Todo</h2>
-        <x-todos></x-todos>
-    </section>
+        <section>
+            <h2>To-do list</h2>
+            <p>Add a task, mark it complete or remove it. The list is saved in this browser.</p>
+            <x-todos></x-todos>
+        </section>
+    </main>
+
+    <footer>
+        <a href="../README.md">API reference</a>
+        <a href="https://github.com/frost-js/component">View the repository</a>
+    </footer>
 
     <script>
-        Component.bootstrap({ baseUrl: '/examples/components', extension: 'html' });
+        Component.bootstrap({ baseUrl: './components', extension: 'html' });
     </script>
 </body>
 

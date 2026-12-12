@@ -21,6 +21,8 @@ Native JavaScript stateful web components with reactive bindings, slots, shadow 
 - Slots, shadow DOM templates, and built-in `x-suspense`
 - JSDoc-powered IntelliSense
 
+Explore [the demo](./examples/index.html) for interactive examples. See [Development](#development) for local server instructions.
+
 ## Installation
 
 ### Browser projects / bundlers
@@ -45,12 +47,12 @@ The ESM bundle imports `@fr0st/state`. Map that dependency when loading the bund
 <script type="importmap">
 {
     "imports": {
-        "@fr0st/state": "https://cdn.jsdelivr.net/npm/@fr0st/state@latest/dist/frost-state.esm.min.js"
+        "@fr0st/state": "https://cdn.jsdelivr.net/npm/@fr0st/state@1/dist/frost-state.esm.min.js"
     }
 }
 </script>
 <script type="module">
-    import Component from 'https://cdn.jsdelivr.net/npm/@fr0st/component@latest/dist/frost-component.esm.min.js';
+    import Component from 'https://cdn.jsdelivr.net/npm/@fr0st/component@3/dist/frost-component.esm.min.js';
 
     Component.bootstrap({ baseUrl: '/components', extension: 'html' });
 </script>
@@ -63,7 +65,7 @@ Load the bundle from your own copy or a CDN:
 ```html
 <script src="/path/to/dist/frost-component.min.js"></script>
 <!-- or -->
-<script src="https://cdn.jsdelivr.net/npm/@fr0st/component@latest/dist/frost-component.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@fr0st/component@3/dist/frost-component.min.js"></script>
 <script>
     Component.bootstrap({ baseUrl: '/components', extension: 'html' });
 </script>
@@ -90,7 +92,7 @@ Point `Component.bootstrap()` at a folder of component templates and drop `x-*` 
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <script src="https://cdn.jsdelivr.net/npm/@fr0st/component@latest/dist/frost-component.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@fr0st/component@3/dist/frost-component.min.js"></script>
 </head>
 <body>
     <script>
@@ -114,7 +116,7 @@ Point `Component.bootstrap()` at a folder of component templates and drop `x-*` 
 <button @click="{ this.state.count++ }">Count: {count}</button>
 ```
 
-See the [`examples/`](./examples/) folder for complete browser and component examples.
+The [example templates](./examples/components/) show how counters and a to-do list use reactive state, slots and custom events.
 
 ### JavaScript-defined components
 
@@ -593,6 +595,14 @@ npm run build
 After building, `npm run test:coverage` runs Chromium tests and writes coverage reports to `coverage/`.
 
 `npm run test:headed` and `npm run test:ui` also use the existing bundles and open headed browsers or the Playwright UI.
+
+The [demo](./examples/index.html) fetches its templates over HTTP. After building, you can start a local server with Python 3 from the repository root.
+
+```bash
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Open [`http://127.0.0.1:8000/examples/`](http://127.0.0.1:8000/examples/). Each counter has its own state. The to-do list saves items in local storage.
 
 ## License
 

@@ -8,6 +8,7 @@
 
     input {
         flex: 1;
+        min-width: 0;
         padding: 0.6em;
         border: 1px solid #CCC;
         border-radius: 5px;
@@ -17,7 +18,7 @@
     button {
         padding: 0.6em 1em;
         border: none;
-        background-color: #007BFF;
+        background-color: #354fc7;
         color: white;
         border-radius: 5px;
         cursor: pointer;
@@ -26,6 +27,6 @@
 </style>
 
 <form @submit.prevent="{ this.dispatch('save') }">
-    <input type="text" x:bind="text" />
+    <input type="text" aria-label="New task" placeholder="New task" x:bind="text" required />
     <button type="submit">Add</button>
 </form>
