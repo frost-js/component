@@ -16,5 +16,6 @@ export default {
     testDir: './test/browser',
     use: {
         headless: true,
+        trace: process.env.CI ? 'retain-on-failure' : 'off',
     },
 };

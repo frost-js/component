@@ -91,24 +91,23 @@ test.describe('Component observers', () => {
         test('fires mounted and dismounted events from observers', async ({ page }) => {
             await defineComponent(page, 'x-component', 'XComponent', '<div></div>');
 
-            await page.evaluate(() => {
+            const component = await page.evaluateHandle(() => {
                 window.Component.bootstrap();
-            });
-            const component = await mountComponent(page, '<x-component></x-component>');
-
-            await page.waitForFunction((component) => {
-                return component.mounted === true;
-            }, component);
-
-            await component.evaluate((component) => {
-                const root = document.querySelector('[x\\:component="x-component"]');
-                window._component = component;
-                root.remove();
+                const node = document.createElement('x-component');
+                const events = [];
+                for (const type of ['mounted', 'dismounted']) {
+                    node.addEventListener(type, (event) => events.push(event.type));
+                }
+                document.body.append(node);
+                return { node, events };
             });
 
-            await page.waitForFunction(() => {
-                return window._component && window._component.mounted === false;
-            });
+            const readState = () => component.evaluate(({ node, events }) => ({ mounted: node.mounted, events }));
+            await expect.poll(readState).toEqual({ mounted: true, events: ['mounted'] });
+
+            await component.evaluate(({ node }) => node.element.remove());
+            await flushTasks(page);
+            expect(await readState()).toEqual({ mounted: false, events: ['mounted', 'dismounted'] });
         });
 
         test('observes initialized light DOM roots when bootstrap is called later', async ({ page }) => {

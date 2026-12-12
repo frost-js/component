@@ -160,6 +160,11 @@ test.describe('Component assets', () => {
     });
 
     test('executes external scripts in template order', async ({ page }) => {
+        let releaseFirst;
+        const secondFulfilled = new Promise((resolve) => {
+            releaseFirst = resolve;
+        });
+
         await page.route('**/*', async (route) => {
             const url = route.request().url();
 
@@ -177,7 +182,7 @@ test.describe('Component assets', () => {
             }
 
             if (url === 'http://test.local/components/first.js') {
-                await new Promise((resolve) => setTimeout(resolve, 100));
+                await secondFulfilled;
                 await route.fulfill({
                     status: 200,
                     contentType: 'text/javascript',
@@ -192,6 +197,7 @@ test.describe('Component assets', () => {
                     contentType: 'text/javascript',
                     body: 'window._scriptOrder.push(\'second\');',
                 });
+                releaseFirst();
                 return;
             }
 
