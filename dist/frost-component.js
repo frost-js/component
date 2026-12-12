@@ -459,16 +459,6 @@
 	/** The component that owns a rendered DOM element. */
 	var componentSymbol = Symbol("component");
 	/**
-	* Reads a DOM prototype property without named-property collisions, or an ordinary property for non-DOM values.
-	* @param {*} node The node or ordinary value.
-	* @param {string|symbol} property The property to read.
-	* @returns {*} The property value.
-	*/
-	var getDOMProperty = (node, property) => {
-		const prototype = Object.getPrototypeOf(node);
-		return prototype && "nodeType" in prototype ? Reflect.get(prototype, property, node) : node[property];
-	};
-	/**
 	* Calls a DOM method without named-property collisions, preserving the receiver.
 	* @param {*} node The node or ordinary value.
 	* @param {string|symbol} method The method to call.
@@ -477,12 +467,29 @@
 	*/
 	var callDOMMethod = (node, method, ...args) => Reflect.apply(getDOMProperty(node, method), node, args);
 	/**
-	* Determines whether an element is a component.
-	* @param {string} tagName The normalized element tag name.
-	* @returns {boolean} True when the tag name represents a component.
+	* Finds child components and the DOM subtrees that can change their membership.
+	* @param {Component} component The root component.
+	* @param {Element} element The element to scan.
+	* @returns {{ children: Component[], targets: Set<Element> }} The child components and observation targets.
 	*/
-	function isComponent(tagName) {
-		return tagName.startsWith("x-");
+	function findChildren(component, element) {
+		const children = [];
+		const targets = /* @__PURE__ */ new Set([element]);
+		if (component.renderRoot instanceof ShadowRoot) targets.add(component);
+		const visit = (element) => {
+			if (element[componentSymbol] && element[componentSymbol] !== component) children.push(element[componentSymbol]);
+			else if (isComponent(getDOMProperty(element, "localName"))) children.push(element);
+			else if (element instanceof HTMLSlotElement) for (const child of callDOMMethod(element, "assignedElements", { flatten: true })) {
+				targets.add(child);
+				visit(child);
+			}
+			else for (const child of getDOMProperty(element, "children")) visit(child);
+		};
+		visit(element);
+		return {
+			children,
+			targets
+		};
 	}
 	/**
 	* Finds the components represented by a public DOM element.
@@ -526,29 +533,21 @@
 		return null;
 	}
 	/**
-	* Finds child components and the DOM subtrees that can change their membership.
-	* @param {Component} component The root component.
-	* @param {Element} element The element to scan.
-	* @returns {{ children: Component[], targets: Set<Element> }} The child components and observation targets.
+	* Finds the object in a prototype chain that owns a property.
+	* @param {object|null|undefined} target The object to inspect.
+	* @param {string} property The property name to resolve.
+	* @param {object} [options] The lookup options.
+	* @param {boolean} [options.includeSelf=true] Whether to start on the target itself.
+	* @param {object|null} [options.stopAt=Object.prototype] The prototype at which to stop searching.
+	* @returns {object|null} The owning object, or `null` if the property was not found before `stopAt`.
 	*/
-	function findChildren(component, element) {
-		const children = [];
-		const targets = /* @__PURE__ */ new Set([element]);
-		if (component.renderRoot instanceof ShadowRoot) targets.add(component);
-		const visit = (element) => {
-			if (element[componentSymbol] && element[componentSymbol] !== component) children.push(element[componentSymbol]);
-			else if (isComponent(getDOMProperty(element, "localName"))) children.push(element);
-			else if (element instanceof HTMLSlotElement) for (const child of callDOMMethod(element, "assignedElements", { flatten: true })) {
-				targets.add(child);
-				visit(child);
-			}
-			else for (const child of getDOMProperty(element, "children")) visit(child);
-		};
-		visit(element);
-		return {
-			children,
-			targets
-		};
+	function findPropertyOwner(target, property, { includeSelf = true, stopAt = Object.prototype } = {}) {
+		let owner = includeSelf ? target : Object.getPrototypeOf(target);
+		while (owner && owner !== stopAt) {
+			if (Object.prototype.hasOwnProperty.call(owner, property)) return owner;
+			owner = Object.getPrototypeOf(owner);
+		}
+		return null;
 	}
 	/**
 	* Flattens a node list into a list of element nodes and their descendants.
@@ -557,6 +556,40 @@
 	*/
 	function flattenElements(nodes) {
 		return [...nodes].flatMap((node) => getDOMProperty(node, "nodeType") === Node.ELEMENT_NODE ? [node, ...callDOMMethod(node, "querySelectorAll", "*")] : []);
+	}
+	/**
+	* Reads a DOM prototype property without named-property collisions, or an ordinary property for non-DOM values.
+	* @param {*} node The node or ordinary value.
+	* @param {string|symbol} property The property to read.
+	* @returns {*} The property value.
+	*/
+	var getDOMProperty = (node, property) => {
+		const prototype = Object.getPrototypeOf(node);
+		return prototype && "nodeType" in prototype ? Reflect.get(prototype, property, node) : node[property];
+	};
+	/**
+	* Determines whether an element is a component.
+	* @param {string} tagName The normalized element tag name.
+	* @returns {boolean} True when the tag name represents a component.
+	*/
+	function isComponent(tagName) {
+		return tagName.startsWith("x-");
+	}
+	/**
+	* Determines whether a value is null or undefined.
+	* @param {*} value The value to check.
+	* @returns {boolean} True when the value is null or undefined.
+	*/
+	function isEmpty(value) {
+		return value === null || value === void 0;
+	}
+	/**
+	* Determines whether a value is a plain object.
+	* @param {*} value The value to check.
+	* @returns {boolean} True when the value is a plain object.
+	*/
+	function isPlainObject(value) {
+		return value?.constructor === Object;
 	}
 	/**
 	* Advances a TreeWalker to the next sibling outside the current subtree.
@@ -606,39 +639,6 @@
 			for (const child of pendingChildren) callDOMMethod(child, "addEventListener", "loaded", check, { once: true });
 			check();
 		});
-	}
-	/**
-	* Determines whether a value is null or undefined.
-	* @param {*} value The value to check.
-	* @returns {boolean} True when the value is null or undefined.
-	*/
-	function isEmpty(value) {
-		return value === null || value === void 0;
-	}
-	/**
-	* Determines whether a value is a plain object.
-	* @param {*} value The value to check.
-	* @returns {boolean} True when the value is a plain object.
-	*/
-	function isPlainObject(value) {
-		return value?.constructor === Object;
-	}
-	/**
-	* Finds the object in a prototype chain that owns a property.
-	* @param {object|null|undefined} target The object to inspect.
-	* @param {string} property The property name to resolve.
-	* @param {object} [options] The lookup options.
-	* @param {boolean} [options.includeSelf=true] Whether to start on the target itself.
-	* @param {object|null} [options.stopAt=Object.prototype] The prototype at which to stop searching.
-	* @returns {object|null} The owning object, or `null` if the property was not found before `stopAt`.
-	*/
-	function findPropertyOwner(target, property, { includeSelf = true, stopAt = Object.prototype } = {}) {
-		let owner = includeSelf ? target : Object.getPrototypeOf(target);
-		while (owner && owner !== stopAt) {
-			if (Object.prototype.hasOwnProperty.call(owner, property)) return owner;
-			owner = Object.getPrototypeOf(owner);
-		}
-		return null;
 	}
 
 // src/dom-region.js
@@ -2093,64 +2093,6 @@
 	var loadedStylesheets = /* @__PURE__ */ new Map();
 	var loadingComponents = /* @__PURE__ */ new Set();
 	/**
-	* Registers scripts and stylesheets that are already present in a document.
-	* @param {Document|Element} [root=document] The root whose resources should be registered.
-	*/
-	function registerLoadedResources(root = document) {
-		for (const script of callDOMMethod(root, "querySelectorAll", "script[src]")) {
-			const src = getDOMProperty(script, "src");
-			if (!callDOMMethod(script, "getAttribute", "src")?.trim() || loadedScripts.has(src)) continue;
-			loadedScripts.set(src, Promise.resolve());
-		}
-		for (const stylesheet of callDOMMethod(root, "querySelectorAll", "link[rel=\"stylesheet\"]")) {
-			const href = getDOMProperty(stylesheet, "href");
-			if (!callDOMMethod(stylesheet, "getAttribute", "href")?.trim() || loadedStylesheets.has(href)) continue;
-			loadedStylesheets.set(href, Promise.resolve());
-		}
-	}
-	/**
-	* Parses a shadow mode directive from comment nodes.
-	* @param {HTMLElement} container The container element to scan.
-	* @returns {'open'|'closed'|null} The parsed shadow mode, or `null` if none was declared.
-	*/
-	function parseShadowMode(container) {
-		for (const node of [...getDOMProperty(container, "childNodes")]) {
-			if (getDOMProperty(node, "nodeType") !== Node.COMMENT_NODE) continue;
-			const value = getDOMProperty(node, "nodeValue")?.trim().toLowerCase();
-			if (value === "shadow" || value === "shadow:open") {
-				callDOMMethod(node, "remove");
-				return "open";
-			}
-			if (value === "shadow:closed") {
-				callDOMMethod(node, "remove");
-				return "closed";
-			}
-		}
-		return null;
-	}
-	/**
-	* Loads a configured script or stylesheet, sharing pending and completed loads.
-	* @param {HTMLScriptElement|HTMLLinkElement} element The resource element to load.
-	* @returns {Promise<void>} A promise that resolves once the resource has loaded.
-	*/
-	function loadResource(element) {
-		const isScript = getDOMProperty(element, "localName") === "script";
-		const cache = isScript ? loadedScripts : loadedStylesheets;
-		const url = isScript ? getDOMProperty(element, "src") : getDOMProperty(element, "href");
-		if (cache.has(url)) return cache.get(url);
-		const promise = new Promise((resolve, reject) => {
-			element.onload = () => resolve();
-			element.onerror = () => {
-				callDOMMethod(element, "remove");
-				cache.delete(url);
-				reject(/* @__PURE__ */ new Error(`Failed to load ${isScript ? "script" : "stylesheet"} "${url}"`));
-			};
-		});
-		cache.set(url, promise);
-		callDOMMethod(getDOMProperty(document, "head"), "appendChild", element);
-		return promise;
-	}
-	/**
 	* Defines a component class from its HTML template.
 	* @param {string} tagName The custom element tag name.
 	* @param {string} html The HTML template string.
@@ -2215,6 +2157,48 @@
 		});
 	}
 	/**
+	* Loads a configured script or stylesheet, sharing pending and completed loads.
+	* @param {HTMLScriptElement|HTMLLinkElement} element The resource element to load.
+	* @returns {Promise<void>} A promise that resolves once the resource has loaded.
+	*/
+	function loadResource(element) {
+		const isScript = getDOMProperty(element, "localName") === "script";
+		const cache = isScript ? loadedScripts : loadedStylesheets;
+		const url = isScript ? getDOMProperty(element, "src") : getDOMProperty(element, "href");
+		if (cache.has(url)) return cache.get(url);
+		const promise = new Promise((resolve, reject) => {
+			element.onload = () => resolve();
+			element.onerror = () => {
+				callDOMMethod(element, "remove");
+				cache.delete(url);
+				reject(/* @__PURE__ */ new Error(`Failed to load ${isScript ? "script" : "stylesheet"} "${url}"`));
+			};
+		});
+		cache.set(url, promise);
+		callDOMMethod(getDOMProperty(document, "head"), "appendChild", element);
+		return promise;
+	}
+	/**
+	* Parses a shadow mode directive from comment nodes.
+	* @param {HTMLElement} container The container element to scan.
+	* @returns {'open'|'closed'|null} The parsed shadow mode, or `null` if none was declared.
+	*/
+	function parseShadowMode(container) {
+		for (const node of [...getDOMProperty(container, "childNodes")]) {
+			if (getDOMProperty(node, "nodeType") !== Node.COMMENT_NODE) continue;
+			const value = getDOMProperty(node, "nodeValue")?.trim().toLowerCase();
+			if (value === "shadow" || value === "shadow:open") {
+				callDOMMethod(node, "remove");
+				return "open";
+			}
+			if (value === "shadow:closed") {
+				callDOMMethod(node, "remove");
+				return "closed";
+			}
+		}
+		return null;
+	}
+	/**
 	* Starts loading undefined components found in a node collection.
 	* @param {Iterable<Node>} nodes The nodes to scan for components.
 	* @param {object} [options] The options for loading components.
@@ -2235,6 +2219,22 @@
 				const content = await response.text();
 				return define(tagName, content, response.url || url);
 			}).finally(() => loadingComponents.delete(tagName));
+		}
+	}
+	/**
+	* Registers scripts and stylesheets that are already present in a document.
+	* @param {Document|Element} [root=document] The root whose resources should be registered.
+	*/
+	function registerLoadedResources(root = document) {
+		for (const script of callDOMMethod(root, "querySelectorAll", "script[src]")) {
+			const src = getDOMProperty(script, "src");
+			if (!callDOMMethod(script, "getAttribute", "src")?.trim() || loadedScripts.has(src)) continue;
+			loadedScripts.set(src, Promise.resolve());
+		}
+		for (const stylesheet of callDOMMethod(root, "querySelectorAll", "link[rel=\"stylesheet\"]")) {
+			const href = getDOMProperty(stylesheet, "href");
+			if (!callDOMMethod(stylesheet, "getAttribute", "href")?.trim() || loadedStylesheets.has(href)) continue;
+			loadedStylesheets.set(href, Promise.resolve());
 		}
 	}
 
@@ -2286,6 +2286,62 @@
 	var currentBaseUrl = null;
 	var currentExtension = null;
 	var pendingBootstrapCallback = null;
+	var bootstrapCallback = () => {
+		const elements = callDOMMethod(getDOMProperty(document, "body"), "querySelectorAll", ":not(script, link[rel=\"stylesheet\"], style)");
+		registerLoadedResources();
+		if (!intersectionObserver) intersectionObserver = new IntersectionObserver((entries) => {
+			for (const entry of entries) for (const component of findComponentChain(entry.target)) {
+				if (entry.isIntersecting === component.visible) continue;
+				const event = new Event(entry.isIntersecting ? "visible" : "invisible");
+				callDOMMethod(component, "dispatchEvent", event);
+			}
+		});
+		if (!mutationObserver) {
+			mutationObserver = new MutationObserver((mutations) => {
+				const addedNodes = /* @__PURE__ */ new Set();
+				const removedNodes = /* @__PURE__ */ new Set();
+				for (const mutation of mutations) {
+					if (mutation.type !== "childList") continue;
+					for (const node of flattenElements(mutation.addedNodes)) addedNodes.add(node);
+					for (const node of flattenElements(mutation.removedNodes)) removedNodes.add(node);
+				}
+				loadComponents([...addedNodes]);
+				for (const node of removedNodes) {
+					if (getDOMProperty(node, "isConnected")) continue;
+					dismountNode(node);
+				}
+				for (const node of addedNodes) {
+					if (!getDOMProperty(node, "isConnected")) continue;
+					mountNode(node);
+				}
+			});
+			for (const element of elements) mountNode(element);
+			mutationObserver.observe(getDOMProperty(document, "body"), {
+				childList: true,
+				subtree: true
+			});
+		}
+		loadComponents(elements);
+	};
+	/**
+	* Dismounts the components represented by a removed node and its shadow descendants.
+	* @param {Element} node The removed node to dismount.
+	*/
+	var dismountNode = (node) => {
+		if (observedNodes.has(node)) {
+			observedNodes.delete(node);
+			intersectionObserver.unobserve(node);
+		}
+		for (const component of findComponentChain(node)) {
+			if (getDOMProperty(component.element, "isConnected") || !mountedComponents.has(component)) continue;
+			mountedComponents.delete(component);
+			callDOMMethod(component, "dispatchEvent", new Event("dismounted"));
+		}
+		if (!isComponent(getDOMProperty(node, "localName")) || !(node.renderRoot instanceof ShadowRoot)) return;
+		const renderRoot = node.renderRoot;
+		const elements = callDOMMethod(renderRoot, "querySelectorAll", "*");
+		for (const element of elements) dismountNode(element);
+	};
 	/**
 	* Loads undefined component elements in a node collection when autoload is enabled.
 	* @param {NodeList|Node[]} nodes The nodes to scan for components.
@@ -2337,62 +2393,6 @@
 		const elements = callDOMMethod(renderRoot, "querySelectorAll", "*");
 		loadComponents(elements);
 		for (const element of elements) mountNode(element);
-	};
-	/**
-	* Dismounts the components represented by a removed node and its shadow descendants.
-	* @param {Element} node The removed node to dismount.
-	*/
-	var dismountNode = (node) => {
-		if (observedNodes.has(node)) {
-			observedNodes.delete(node);
-			intersectionObserver.unobserve(node);
-		}
-		for (const component of findComponentChain(node)) {
-			if (getDOMProperty(component.element, "isConnected") || !mountedComponents.has(component)) continue;
-			mountedComponents.delete(component);
-			callDOMMethod(component, "dispatchEvent", new Event("dismounted"));
-		}
-		if (!isComponent(getDOMProperty(node, "localName")) || !(node.renderRoot instanceof ShadowRoot)) return;
-		const renderRoot = node.renderRoot;
-		const elements = callDOMMethod(renderRoot, "querySelectorAll", "*");
-		for (const element of elements) dismountNode(element);
-	};
-	var bootstrapCallback = () => {
-		const elements = callDOMMethod(getDOMProperty(document, "body"), "querySelectorAll", ":not(script, link[rel=\"stylesheet\"], style)");
-		registerLoadedResources();
-		if (!intersectionObserver) intersectionObserver = new IntersectionObserver((entries) => {
-			for (const entry of entries) for (const component of findComponentChain(entry.target)) {
-				if (entry.isIntersecting === component.visible) continue;
-				const event = new Event(entry.isIntersecting ? "visible" : "invisible");
-				callDOMMethod(component, "dispatchEvent", event);
-			}
-		});
-		if (!mutationObserver) {
-			mutationObserver = new MutationObserver((mutations) => {
-				const addedNodes = /* @__PURE__ */ new Set();
-				const removedNodes = /* @__PURE__ */ new Set();
-				for (const mutation of mutations) {
-					if (mutation.type !== "childList") continue;
-					for (const node of flattenElements(mutation.addedNodes)) addedNodes.add(node);
-					for (const node of flattenElements(mutation.removedNodes)) removedNodes.add(node);
-				}
-				loadComponents([...addedNodes]);
-				for (const node of removedNodes) {
-					if (getDOMProperty(node, "isConnected")) continue;
-					dismountNode(node);
-				}
-				for (const node of addedNodes) {
-					if (!getDOMProperty(node, "isConnected")) continue;
-					mountNode(node);
-				}
-			});
-			for (const element of elements) mountNode(element);
-			mutationObserver.observe(getDOMProperty(document, "body"), {
-				childList: true,
-				subtree: true
-			});
-		}
-		loadComponents(elements);
 	};
 	/**
 	* Bootstraps DOM observation, built-in components, and optional autoloading.

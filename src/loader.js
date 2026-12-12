@@ -8,85 +8,6 @@ const loadedStylesheets = new Map();
 const loadingComponents = new Set();
 
 /**
- * Registers scripts and stylesheets that are already present in a document.
- * @param {Document|Element} [root=document] The root whose resources should be registered.
- */
-export function registerLoadedResources(root = document) {
-    for (const script of callDOMMethod(root, 'querySelectorAll', 'script[src]')) {
-        const src = getDOMProperty(script, 'src');
-        if (!callDOMMethod(script, 'getAttribute', 'src')?.trim() || loadedScripts.has(src)) {
-            continue;
-        }
-
-        loadedScripts.set(src, Promise.resolve());
-    }
-
-    for (const stylesheet of callDOMMethod(root, 'querySelectorAll', 'link[rel="stylesheet"]')) {
-        const href = getDOMProperty(stylesheet, 'href');
-        if (!callDOMMethod(stylesheet, 'getAttribute', 'href')?.trim() || loadedStylesheets.has(href)) {
-            continue;
-        }
-
-        loadedStylesheets.set(href, Promise.resolve());
-    }
-}
-
-/**
- * Parses a shadow mode directive from comment nodes.
- * @param {HTMLElement} container The container element to scan.
- * @returns {'open'|'closed'|null} The parsed shadow mode, or `null` if none was declared.
- */
-function parseShadowMode(container) {
-    for (const node of [...getDOMProperty(container, 'childNodes')]) {
-        if (getDOMProperty(node, 'nodeType') !== Node.COMMENT_NODE) {
-            continue;
-        }
-
-        const value = getDOMProperty(node, 'nodeValue')?.trim().toLowerCase();
-        if (value === 'shadow' || value === 'shadow:open') {
-            callDOMMethod(node, 'remove');
-            return 'open';
-        }
-
-        if (value === 'shadow:closed') {
-            callDOMMethod(node, 'remove');
-            return 'closed';
-        }
-    }
-
-    return null;
-}
-
-/**
- * Loads a configured script or stylesheet, sharing pending and completed loads.
- * @param {HTMLScriptElement|HTMLLinkElement} element The resource element to load.
- * @returns {Promise<void>} A promise that resolves once the resource has loaded.
- */
-function loadResource(element) {
-    const isScript = getDOMProperty(element, 'localName') === 'script';
-    const cache = isScript ? loadedScripts : loadedStylesheets;
-    const url = isScript ? getDOMProperty(element, 'src') : getDOMProperty(element, 'href');
-
-    if (cache.has(url)) {
-        return cache.get(url);
-    }
-
-    const promise = new Promise((resolve, reject) => {
-        element.onload = () => resolve();
-        element.onerror = () => {
-            callDOMMethod(element, 'remove');
-            cache.delete(url);
-            reject(new Error(`Failed to load ${isScript ? 'script' : 'stylesheet'} "${url}"`));
-        };
-    });
-
-    cache.set(url, promise);
-    callDOMMethod(getDOMProperty(document, 'head'), 'appendChild', element);
-
-    return promise;
-}
-
-/**
  * Defines a component class from its HTML template.
  * @param {string} tagName The custom element tag name.
  * @param {string} html The HTML template string.
@@ -213,6 +134,61 @@ function define(tagName, html, templateUrl) {
 }
 
 /**
+ * Loads a configured script or stylesheet, sharing pending and completed loads.
+ * @param {HTMLScriptElement|HTMLLinkElement} element The resource element to load.
+ * @returns {Promise<void>} A promise that resolves once the resource has loaded.
+ */
+function loadResource(element) {
+    const isScript = getDOMProperty(element, 'localName') === 'script';
+    const cache = isScript ? loadedScripts : loadedStylesheets;
+    const url = isScript ? getDOMProperty(element, 'src') : getDOMProperty(element, 'href');
+
+    if (cache.has(url)) {
+        return cache.get(url);
+    }
+
+    const promise = new Promise((resolve, reject) => {
+        element.onload = () => resolve();
+        element.onerror = () => {
+            callDOMMethod(element, 'remove');
+            cache.delete(url);
+            reject(new Error(`Failed to load ${isScript ? 'script' : 'stylesheet'} "${url}"`));
+        };
+    });
+
+    cache.set(url, promise);
+    callDOMMethod(getDOMProperty(document, 'head'), 'appendChild', element);
+
+    return promise;
+}
+
+/**
+ * Parses a shadow mode directive from comment nodes.
+ * @param {HTMLElement} container The container element to scan.
+ * @returns {'open'|'closed'|null} The parsed shadow mode, or `null` if none was declared.
+ */
+function parseShadowMode(container) {
+    for (const node of [...getDOMProperty(container, 'childNodes')]) {
+        if (getDOMProperty(node, 'nodeType') !== Node.COMMENT_NODE) {
+            continue;
+        }
+
+        const value = getDOMProperty(node, 'nodeValue')?.trim().toLowerCase();
+        if (value === 'shadow' || value === 'shadow:open') {
+            callDOMMethod(node, 'remove');
+            return 'open';
+        }
+
+        if (value === 'shadow:closed') {
+            callDOMMethod(node, 'remove');
+            return 'closed';
+        }
+    }
+
+    return null;
+}
+
+/**
  * Starts loading undefined components found in a node collection.
  * @param {Iterable<Node>} nodes The nodes to scan for components.
  * @param {object} [options] The options for loading components.
@@ -253,5 +229,29 @@ export function load(nodes, { baseUrl = null, extension = null } = {}) {
                 return define(tagName, content, response.url || url);
             })
             .finally(() => loadingComponents.delete(tagName));
+    }
+}
+
+/**
+ * Registers scripts and stylesheets that are already present in a document.
+ * @param {Document|Element} [root=document] The root whose resources should be registered.
+ */
+export function registerLoadedResources(root = document) {
+    for (const script of callDOMMethod(root, 'querySelectorAll', 'script[src]')) {
+        const src = getDOMProperty(script, 'src');
+        if (!callDOMMethod(script, 'getAttribute', 'src')?.trim() || loadedScripts.has(src)) {
+            continue;
+        }
+
+        loadedScripts.set(src, Promise.resolve());
+    }
+
+    for (const stylesheet of callDOMMethod(root, 'querySelectorAll', 'link[rel="stylesheet"]')) {
+        const href = getDOMProperty(stylesheet, 'href');
+        if (!callDOMMethod(stylesheet, 'getAttribute', 'href')?.trim() || loadedStylesheets.has(href)) {
+            continue;
+        }
+
+        loadedStylesheets.set(href, Promise.resolve());
     }
 }

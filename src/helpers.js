@@ -4,19 +4,6 @@
 export const componentSymbol = Symbol('component');
 
 /**
- * Reads a DOM prototype property without named-property collisions, or an ordinary property for non-DOM values.
- * @param {*} node The node or ordinary value.
- * @param {string|symbol} property The property to read.
- * @returns {*} The property value.
- */
-export const getDOMProperty = (node, property) => {
-    const prototype = Object.getPrototypeOf(node);
-    return prototype && 'nodeType' in prototype ?
-        Reflect.get(prototype, property, node) :
-        node[property];
-};
-
-/**
  * Calls a DOM method without named-property collisions, preserving the receiver.
  * @param {*} node The node or ordinary value.
  * @param {string|symbol} method The method to call.
@@ -27,12 +14,40 @@ export const callDOMMethod = (node, method, ...args) =>
     Reflect.apply(getDOMProperty(node, method), node, args);
 
 /**
- * Determines whether an element is a component.
- * @param {string} tagName The normalized element tag name.
- * @returns {boolean} True when the tag name represents a component.
+ * Finds child components and the DOM subtrees that can change their membership.
+ * @param {Component} component The root component.
+ * @param {Element} element The element to scan.
+ * @returns {{ children: Component[], targets: Set<Element> }} The child components and observation targets.
  */
-export function isComponent(tagName) {
-    return tagName.startsWith('x-');
+export function findChildren(component, element) {
+    const children = [];
+    const targets = new Set([element]);
+
+    if (component.renderRoot instanceof ShadowRoot) {
+        targets.add(component);
+    }
+
+    const visit = (element) => {
+        if (element[componentSymbol] && element[componentSymbol] !== component) {
+            children.push(element[componentSymbol]);
+        } else if (isComponent(getDOMProperty(element, 'localName'))) {
+            children.push(element);
+        } else if (element instanceof HTMLSlotElement) {
+            for (const child of callDOMMethod(element, 'assignedElements', { flatten: true })) {
+                // Forwarded content can live outside the root and host subtrees.
+                targets.add(child);
+                visit(child);
+            }
+        } else {
+            for (const child of getDOMProperty(element, 'children')) {
+                visit(child);
+            }
+        }
+    };
+
+    visit(element);
+
+    return { children, targets };
 }
 
 /**
@@ -103,40 +118,28 @@ export function findParent(component) {
 }
 
 /**
- * Finds child components and the DOM subtrees that can change their membership.
- * @param {Component} component The root component.
- * @param {Element} element The element to scan.
- * @returns {{ children: Component[], targets: Set<Element> }} The child components and observation targets.
+ * Finds the object in a prototype chain that owns a property.
+ * @param {object|null|undefined} target The object to inspect.
+ * @param {string} property The property name to resolve.
+ * @param {object} [options] The lookup options.
+ * @param {boolean} [options.includeSelf=true] Whether to start on the target itself.
+ * @param {object|null} [options.stopAt=Object.prototype] The prototype at which to stop searching.
+ * @returns {object|null} The owning object, or `null` if the property was not found before `stopAt`.
  */
-export function findChildren(component, element) {
-    const children = [];
-    const targets = new Set([element]);
+export function findPropertyOwner(target, property, { includeSelf = true, stopAt = Object.prototype } = {}) {
+    let owner = includeSelf ?
+        target :
+        Object.getPrototypeOf(target);
 
-    if (component.renderRoot instanceof ShadowRoot) {
-        targets.add(component);
+    while (owner && owner !== stopAt) {
+        if (Object.prototype.hasOwnProperty.call(owner, property)) {
+            return owner;
+        }
+
+        owner = Object.getPrototypeOf(owner);
     }
 
-    const visit = (element) => {
-        if (element[componentSymbol] && element[componentSymbol] !== component) {
-            children.push(element[componentSymbol]);
-        } else if (isComponent(getDOMProperty(element, 'localName'))) {
-            children.push(element);
-        } else if (element instanceof HTMLSlotElement) {
-            for (const child of callDOMMethod(element, 'assignedElements', { flatten: true })) {
-                // Forwarded content can live outside the root and host subtrees.
-                targets.add(child);
-                visit(child);
-            }
-        } else {
-            for (const child of getDOMProperty(element, 'children')) {
-                visit(child);
-            }
-        }
-    };
-
-    visit(element);
-
-    return { children, targets };
+    return null;
 }
 
 /**
@@ -149,6 +152,46 @@ export function flattenElements(nodes) {
         [node, ...callDOMMethod(node, 'querySelectorAll', '*')] :
         [],
     );
+}
+
+/**
+ * Reads a DOM prototype property without named-property collisions, or an ordinary property for non-DOM values.
+ * @param {*} node The node or ordinary value.
+ * @param {string|symbol} property The property to read.
+ * @returns {*} The property value.
+ */
+export const getDOMProperty = (node, property) => {
+    const prototype = Object.getPrototypeOf(node);
+    return prototype && 'nodeType' in prototype ?
+        Reflect.get(prototype, property, node) :
+        node[property];
+};
+
+/**
+ * Determines whether an element is a component.
+ * @param {string} tagName The normalized element tag name.
+ * @returns {boolean} True when the tag name represents a component.
+ */
+export function isComponent(tagName) {
+    return tagName.startsWith('x-');
+}
+
+/**
+ * Determines whether a value is null or undefined.
+ * @param {*} value The value to check.
+ * @returns {boolean} True when the value is null or undefined.
+ */
+export function isEmpty(value) {
+    return value === null || value === undefined;
+}
+
+/**
+ * Determines whether a value is a plain object.
+ * @param {*} value The value to check.
+ * @returns {boolean} True when the value is a plain object.
+ */
+export function isPlainObject(value) {
+    return value?.constructor === Object;
 }
 
 /**
@@ -233,47 +276,4 @@ export function waitForChildren(component, element = component.rootElement) {
 
         check();
     });
-}
-
-/**
- * Determines whether a value is null or undefined.
- * @param {*} value The value to check.
- * @returns {boolean} True when the value is null or undefined.
- */
-export function isEmpty(value) {
-    return value === null || value === undefined;
-}
-
-/**
- * Determines whether a value is a plain object.
- * @param {*} value The value to check.
- * @returns {boolean} True when the value is a plain object.
- */
-export function isPlainObject(value) {
-    return value?.constructor === Object;
-}
-
-/**
- * Finds the object in a prototype chain that owns a property.
- * @param {object|null|undefined} target The object to inspect.
- * @param {string} property The property name to resolve.
- * @param {object} [options] The lookup options.
- * @param {boolean} [options.includeSelf=true] Whether to start on the target itself.
- * @param {object|null} [options.stopAt=Object.prototype] The prototype at which to stop searching.
- * @returns {object|null} The owning object, or `null` if the property was not found before `stopAt`.
- */
-export function findPropertyOwner(target, property, { includeSelf = true, stopAt = Object.prototype } = {}) {
-    let owner = includeSelf ?
-        target :
-        Object.getPrototypeOf(target);
-
-    while (owner && owner !== stopAt) {
-        if (Object.prototype.hasOwnProperty.call(owner, property)) {
-            return owner;
-        }
-
-        owner = Object.getPrototypeOf(owner);
-    }
-
-    return null;
 }
