@@ -801,15 +801,15 @@
 	* @returns {string} The hash encoded in hexadecimal.
 	*/
 	function hashSource(source) {
-		let hash1 = 3735928559;
-		let hash2 = 1103547991;
+		let hash1 = 0xdeadbeef;
+		let hash2 = 0x41c6ce57;
 		for (let i = 0; i < source.length; i++) {
 			const char = source.charCodeAt(i);
-			hash1 = Math.imul(hash1 ^ char, 2654435761);
-			hash2 = Math.imul(hash2 ^ char, 1597334677);
+			hash1 = Math.imul(hash1 ^ char, 0x9e3779b1);
+			hash2 = Math.imul(hash2 ^ char, 0x5f356495);
 		}
-		hash1 = Math.imul(hash1 ^ hash1 >>> 16, 2246822507) ^ Math.imul(hash2 ^ hash2 >>> 13, 3266489909);
-		hash2 = Math.imul(hash2 ^ hash2 >>> 16, 2246822507) ^ Math.imul(hash1 ^ hash1 >>> 13, 3266489909);
+		hash1 = Math.imul(hash1 ^ hash1 >>> 16, 0x85ebca6b) ^ Math.imul(hash2 ^ hash2 >>> 13, 0xc2b2ae35);
+		hash2 = Math.imul(hash2 ^ hash2 >>> 16, 0x85ebca6b) ^ Math.imul(hash1 ^ hash1 >>> 13, 0xc2b2ae35);
 		return (hash1 >>> 0).toString(16).padStart(8, "0") + (hash2 >>> 0).toString(16).padStart(8, "0");
 	}
 	/**
