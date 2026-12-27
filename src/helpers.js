@@ -2,8 +2,6 @@
 
 import { callDomMethod, getDomProperty } from '@fr0st/core';
 
-export { callDomMethod, getDomProperty };
-
 /** The component that owns a rendered DOM element. */
 export const componentSymbol = Symbol('component');
 
@@ -164,15 +162,6 @@ export function isComponent(tagName) {
  */
 export function isEmpty(value) {
     return value === null || value === undefined;
-}
-
-/**
- * Determines whether a value is a plain object.
- * @param {*} value The value to check.
- * @returns {boolean} True when the value is a plain object.
- */
-export function isPlainObject(value) {
-    return value?.constructor === Object;
 }
 
 /**

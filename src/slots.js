@@ -1,11 +1,11 @@
 /** @import { default as Component } from './component.js'; */
 
+import { callDomMethod, getDomProperty } from '@fr0st/core';
 import { useState } from '@fr0st/state';
 import { bind } from './bind.js';
 import { parseBlocks, processConditionals, processLoops } from './blocks.js';
 import DomRegion from './dom-region.js';
 import EffectScope from './effect-scope.js';
-import { callDomMethod, getDomProperty } from './helpers.js';
 
 /**
  * @typedef {object} SlotDefinition

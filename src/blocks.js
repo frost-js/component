@@ -1,10 +1,11 @@
 /** @import { default as Component } from './component.js'; */
 
+import { callDomMethod, getDomProperty } from '@fr0st/core';
 import { bind, templateBindings } from './bind.js';
 import DomRegion from './dom-region.js';
 import EffectScope from './effect-scope.js';
 import { evaluator } from './evaluator.js';
-import { callDomMethod, getDomProperty, isComponent, skipSubtree } from './helpers.js';
+import { isComponent, skipSubtree } from './helpers.js';
 import { setInitialState } from './state.js';
 
 /**

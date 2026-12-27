@@ -3,6 +3,58 @@
   typeof define === 'function' && define.amd ? define([], factory) :
   (global = typeof globalThis !== 'undefined' ? globalThis : global || self, (global.Component = factory()));
 })(this, function() {
+// node_modules/@fr0st/core/dist/frost-core.esm.js
+/**
+	* DOM methods
+	*/
+	/**
+	* Calls a DOM method without named-property collisions, preserving the receiver.
+	* @param {*} node The node or ordinary value.
+	* @param {string|symbol} method The method to call.
+	* @param {...*} args The arguments to pass.
+	* @returns {*} The method's return value.
+	*/
+	var callDomMethod = (node, method, ...args) => Reflect.apply(getDomProperty(node, method), node, args);
+	/**
+	* Reads a DOM prototype property without named-property collisions, or an ordinary property for non-DOM values.
+	* @param {*} node The node or ordinary value.
+	* @param {string|symbol} property The property to read.
+	* @returns {*} The property value.
+	*/
+	var getDomProperty = (node, property) => {
+		const prototype = Object.getPrototypeOf(node);
+		return prototype && "nodeType" in prototype ? Reflect.get(prototype, property, node) : node[property];
+	};
+	/**
+	* Checks whether a value is an object-like reference, including arrays and functions.
+	* @param {*} value The value to test.
+	* @returns {boolean} Whether the value is an object-like reference.
+	*/
+	var isObject = (value) => Boolean(value) && value === Object(value);
+	/**
+	* Checks whether a value is a plain object.
+	* @param {*} value The value to test.
+	* @returns {boolean} Whether the value is a plain object.
+	*/
+	var isPlainObject$1 = (value) => {
+		if (!isObject(value)) return false;
+		const prototype = Object.getPrototypeOf(value);
+		return prototype === null || Object.getPrototypeOf(prototype) === null;
+	};
+	/**
+	* Function methods
+	*/
+	/**
+	* A wrapped callback that exposes a `cancel()` method.
+	* @template {(...args: any[]) => any} T
+	* @typedef {((...args: Parameters<T>) => void) & { cancel: () => void }} CancelableWrapper
+	*/
+	/**
+	* Whether the browser animation frame API is available.
+	* @type {boolean}
+	*/
+	var isBrowser = typeof window !== "undefined" && "requestAnimationFrame" in window;
+
 // node_modules/@fr0st/state/dist/frost-state.esm.js
 /**
 	* Creates a callable instance without runtime code generation.
@@ -22,7 +74,7 @@
 	* @param {*} value The value to test.
 	* @returns {boolean} Whether the value is a plain object.
 	*/
-	function isPlainObject$1(value) {
+	function isPlainObject(value) {
 		return value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
 	}
 	var activeEffects = [];
@@ -276,7 +328,7 @@
 		* @returns {StateStore|T} The merged store, or the original non-plain value.
 		*/
 		static #mergeValue(store, value, deep, stores, snapshots = /* @__PURE__ */ new WeakMap()) {
-			if (!isPlainObject$1(value)) return value;
+			if (!isPlainObject(value)) return value;
 			if (stores.has(value)) return stores.get(value);
 			let target = store instanceof StateStore ? store : new StateStore();
 			if (deep) {
@@ -550,41 +602,73 @@
 		}
 	};
 
-// node_modules/@fr0st/core/dist/frost-core.esm.js
-/**
-	* DOM methods
-	*/
+// src/evaluator.js
+/** @import { default as Component } from './component.js'; */
+	var functionCache = /* @__PURE__ */ new Map();
 	/**
-	* Calls a DOM method without named-property collisions, preserving the receiver.
-	* @param {*} node The node or ordinary value.
-	* @param {string|symbol} method The method to call.
-	* @param {...*} args The arguments to pass.
-	* @returns {*} The method's return value.
+	* Creates a deterministic 64-bit hash for source text.
+	* @param {string} source The source text to hash.
+	* @returns {string} The hash encoded in hexadecimal.
 	*/
-	var callDomMethod = (node, method, ...args) => Reflect.apply(getDomProperty(node, method), node, args);
+	function hashSource(source) {
+		let hash1 = 0xdeadbeef;
+		let hash2 = 0x41c6ce57;
+		for (let i = 0; i < source.length; i++) {
+			const char = source.charCodeAt(i);
+			hash1 = Math.imul(hash1 ^ char, 0x9e3779b1);
+			hash2 = Math.imul(hash2 ^ char, 0x5f356495);
+		}
+		hash1 = Math.imul(hash1 ^ hash1 >>> 16, 0x85ebca6b) ^ Math.imul(hash2 ^ hash2 >>> 13, 0xc2b2ae35);
+		hash2 = Math.imul(hash2 ^ hash2 >>> 16, 0x85ebca6b) ^ Math.imul(hash1 ^ hash1 >>> 13, 0xc2b2ae35);
+		return (hash1 >>> 0).toString(16).padStart(8, "0") + (hash2 >>> 0).toString(16).padStart(8, "0");
+	}
 	/**
-	* Reads a DOM prototype property without named-property collisions, or an ordinary property for non-DOM values.
-	* @param {*} node The node or ordinary value.
-	* @param {string|symbol} property The property to read.
-	* @returns {*} The property value.
+	* Creates a dynamically compiled function with a stable virtual source URL.
+	* The URL hash is derived from the function parameters and body.
+	* Caches up to 1,000 unbound functions, evicting the oldest entry when full.
+	* @param {HTMLElement|string} component The component instance or tag name that owns the function.
+	* @param {string[]} path The source path segments describing where the function is used.
+	* @param {string} body The function body.
+	* @param {string[]} [parameters=[]] The function parameter names.
+	* @returns {Function} The compiled function.
 	*/
-	var getDomProperty = (node, property) => {
-		const prototype = Object.getPrototypeOf(node);
-		return prototype && "nodeType" in prototype ? Reflect.get(prototype, property, node) : node[property];
-	};
+	function createFunction(component, path, body, parameters = []) {
+		const source = JSON.stringify([...parameters, body]);
+		const sourcePath = [
+			typeof component === "string" ? component : getDomProperty(component, "localName"),
+			...path,
+			`${hashSource(source)}.js`
+		].map(encodeURIComponent).join("/");
+		const cached = functionCache.get(sourcePath);
+		if (cached?.source === source) return cached.callback;
+		const callback = Function.constructor(...parameters, `${body}\n//# sourceURL=frost-component://${sourcePath}\n`);
+		functionCache.set(sourcePath, {
+			source,
+			callback
+		});
+		if (functionCache.size > 1e3) {
+			const [oldestKey] = functionCache.keys();
+			functionCache.delete(oldestKey);
+		}
+		return callback;
+	}
 	/**
-	* Function methods
+	* Builds an evaluator for a binding expression.
+	* @param {Component} component The component that owns the expression.
+	* @param {string} expression The expression string to evaluate.
+	* @param {string[]} [source=['expression']] The virtual source path segments.
+	* @param {*} [defaultValue] The fallback value to use when resolving a state path.
+	* @returns {() => *} A callback that resolves the current expression value.
 	*/
-	/**
-	* A wrapped callback that exposes a `cancel()` method.
-	* @template {(...args: any[]) => any} T
-	* @typedef {((...args: Parameters<T>) => void) & { cancel: () => void }} CancelableWrapper
-	*/
-	/**
-	* Whether the browser animation frame API is available.
-	* @type {boolean}
-	*/
-	var isBrowser = typeof window !== "undefined" && "requestAnimationFrame" in window;
+	function evaluator(component, expression, source = ["expression"], defaultValue) {
+		expression = expression.trim();
+		if (!expression) return () => null;
+		if (expression.startsWith("{") && expression.endsWith("}") || expression.startsWith("({") && expression.endsWith("})")) {
+			expression = expression.slice(1, -1).trim();
+			return createFunction(component, source, `return ${expression};`).bind(component);
+		}
+		return () => component.state(expression, defaultValue).value;
+	}
 
 // src/helpers.js
 /** @import { default as Component } from './component.js'; */
@@ -698,14 +782,6 @@
 		return value === null || value === void 0;
 	}
 	/**
-	* Determines whether a value is a plain object.
-	* @param {*} value The value to check.
-	* @returns {boolean} True when the value is a plain object.
-	*/
-	function isPlainObject(value) {
-		return value?.constructor === Object;
-	}
-	/**
 	* Advances a TreeWalker to the next sibling outside the current subtree.
 	* @param {TreeWalker} walker The TreeWalker instance to advance.
 	* @returns {Node|null} The next node after the subtree, or null if none exists.
@@ -755,77 +831,17 @@
 		});
 	}
 
-// src/evaluator.js
-/** @import { default as Component } from './component.js'; */
-	var functionCache = /* @__PURE__ */ new Map();
-	/**
-	* Creates a deterministic 64-bit hash for source text.
-	* @param {string} source The source text to hash.
-	* @returns {string} The hash encoded in hexadecimal.
-	*/
-	function hashSource(source) {
-		let hash1 = 0xdeadbeef;
-		let hash2 = 0x41c6ce57;
-		for (let i = 0; i < source.length; i++) {
-			const char = source.charCodeAt(i);
-			hash1 = Math.imul(hash1 ^ char, 0x9e3779b1);
-			hash2 = Math.imul(hash2 ^ char, 0x5f356495);
-		}
-		hash1 = Math.imul(hash1 ^ hash1 >>> 16, 0x85ebca6b) ^ Math.imul(hash2 ^ hash2 >>> 13, 0xc2b2ae35);
-		hash2 = Math.imul(hash2 ^ hash2 >>> 16, 0x85ebca6b) ^ Math.imul(hash1 ^ hash1 >>> 13, 0xc2b2ae35);
-		return (hash1 >>> 0).toString(16).padStart(8, "0") + (hash2 >>> 0).toString(16).padStart(8, "0");
-	}
-	/**
-	* Creates a dynamically compiled function with a stable virtual source URL.
-	* The URL hash is derived from the function parameters and body.
-	* Caches up to 1,000 unbound functions, evicting the oldest entry when full.
-	* @param {HTMLElement|string} component The component instance or tag name that owns the function.
-	* @param {string[]} path The source path segments describing where the function is used.
-	* @param {string} body The function body.
-	* @param {string[]} [parameters=[]] The function parameter names.
-	* @returns {Function} The compiled function.
-	*/
-	function createFunction(component, path, body, parameters = []) {
-		const source = JSON.stringify([...parameters, body]);
-		const sourcePath = [
-			typeof component === "string" ? component : getDomProperty(component, "localName"),
-			...path,
-			`${hashSource(source)}.js`
-		].map(encodeURIComponent).join("/");
-		const cached = functionCache.get(sourcePath);
-		if (cached?.source === source) return cached.callback;
-		const callback = Function.constructor(...parameters, `${body}\n//# sourceURL=frost-component://${sourcePath}\n`);
-		functionCache.set(sourcePath, {
-			source,
-			callback
-		});
-		if (functionCache.size > 1e3) {
-			const [oldestKey] = functionCache.keys();
-			functionCache.delete(oldestKey);
-		}
-		return callback;
-	}
-	/**
-	* Builds an evaluator for a binding expression.
-	* @param {Component} component The component that owns the expression.
-	* @param {string} expression The expression string to evaluate.
-	* @param {string[]} [source=['expression']] The virtual source path segments.
-	* @param {*} [defaultValue] The fallback value to use when resolving a state path.
-	* @returns {() => *} A callback that resolves the current expression value.
-	*/
-	function evaluator(component, expression, source = ["expression"], defaultValue) {
-		expression = expression.trim();
-		if (!expression) return () => null;
-		if (expression.startsWith("{") && expression.endsWith("}") || expression.startsWith("({") && expression.endsWith("})")) {
-			expression = expression.slice(1, -1).trim();
-			return createFunction(component, source, `return ${expression};`).bind(component);
-		}
-		return () => component.state(expression, defaultValue).value;
-	}
-
 // src/state.js
 /** @import { default as Component } from './component.js'; */
 	var initialStates = /* @__PURE__ */ new WeakMap();
+	/**
+	* Matches the plain records that StateStore wraps, excluding dictionaries and class instances.
+	* @param {*} value The value of a state binding.
+	* @returns {boolean} Whether the binding supplies individual state keys.
+	*/
+	function isStateRecord(value) {
+		return value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
+	}
 	/**
 	* Adds initial state values for a component before it has initialized.
 	* @param {Element} component The component element.
@@ -861,7 +877,7 @@
 			} catch {
 				value = attributeValue;
 			}
-			if (name === "state" && isPlainObject(value)) component.state.set(value);
+			if (name === "state" && isStateRecord(value)) component.state.set(value);
 			else component.state[name] = value;
 			callDomMethod(component, "removeAttribute", name);
 		}
@@ -978,9 +994,9 @@
 			component.effect(() => {
 				const result = callback();
 				if (element.initialized) {
-					if (attribute === "state" && isPlainObject(result)) element.state.set(result);
+					if (attribute === "state" && isStateRecord(result)) element.state.set(result);
 					else element.state[attribute] = result;
-				} else if (attribute === "state" && isPlainObject(result)) setInitialState(element, result);
+				} else if (attribute === "state" && isStateRecord(result)) setInitialState(element, result);
 				else setInitialState(element, { [attribute]: result });
 			});
 			return;
@@ -998,7 +1014,7 @@
 					}
 					let values = [result];
 					if (Array.isArray(result)) values = result;
-					else if (isPlainObject(result)) values = Object.entries(result).filter(([_, value]) => Boolean(value)).map(([key, _]) => key);
+					else if (isPlainObject$1(result)) values = Object.entries(result).filter(([_, value]) => Boolean(value)).map(([key, _]) => key);
 					const classes = values.flatMap((value) => `${value}`.trim().split(/\s+/).filter(Boolean));
 					classList.add(...classes);
 					previous = classes.length ? classes : null;
@@ -1012,7 +1028,7 @@
 					else if (previous?.type === "object") for (const key of previous.keys) if (key.startsWith("--") || key.includes("-")) style.removeProperty(key);
 					else style[key] = "";
 					if (isEmpty(result)) previous = null;
-					else if (isPlainObject(result)) {
+					else if (isPlainObject$1(result)) {
 						for (const [key, value] of Object.entries(result)) if (!isEmpty(value)) {
 							if (key.startsWith("--") || key.includes("-")) style.setProperty(key, value);
 							else style[key] = value;

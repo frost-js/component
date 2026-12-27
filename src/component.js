@@ -1,11 +1,12 @@
 /** @import { SlotDefinition } from './slots.js'; */
 
+import { callDomMethod, getDomProperty } from '@fr0st/core';
 import { StateStore, useEffect } from '@fr0st/state';
 import { bind } from './bind.js';
 import { parseBlocks, processConditionals, processLoops } from './blocks.js';
 import EffectScope from './effect-scope.js';
 import { parseElements } from './element.js';
-import { callDomMethod, componentSymbol, findChildren, findParent, getDomProperty, isComponent, waitForChildren } from './helpers.js';
+import { componentSymbol, findChildren, findParent, isComponent, waitForChildren } from './helpers.js';
 import { getShadowAssets } from './shadow-assets.js';
 import { parseSlots, processSlots } from './slots.js';
 import { parseState } from './state.js';

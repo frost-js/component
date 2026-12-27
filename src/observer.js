@@ -1,4 +1,5 @@
-import { callDomMethod, findComponentChain, flattenElements, getDomProperty, isComponent } from './helpers.js';
+import { callDomMethod, getDomProperty } from '@fr0st/core';
+import { findComponentChain, flattenElements, isComponent } from './helpers.js';
 import { load, registerLoadedResources } from './loader.js';
 import Suspense from './suspense.js';
 

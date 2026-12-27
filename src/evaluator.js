@@ -1,6 +1,6 @@
 /** @import { default as Component } from './component.js'; */
 
-import { getDomProperty } from './helpers.js';
+import { getDomProperty } from '@fr0st/core';
 
 const functionCache = new Map();
 

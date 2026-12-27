@@ -1,4 +1,4 @@
-import { callDomMethod, getDomProperty } from './helpers.js';
+import { callDomMethod, getDomProperty } from '@fr0st/core';
 
 /**
  * Keeps a group of DOM nodes between stable comment markers.

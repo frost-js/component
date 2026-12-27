@@ -1,9 +1,18 @@
 /** @import { default as Component } from './component.js'; */
 
+import { callDomMethod, getDomProperty } from '@fr0st/core';
 import { createFunction } from './evaluator.js';
-import { callDomMethod, getDomProperty, isPlainObject } from './helpers.js';
 
 const initialStates = new WeakMap();
+
+/**
+ * Matches the plain records that StateStore wraps, excluding dictionaries and class instances.
+ * @param {*} value The value of a state binding.
+ * @returns {boolean} Whether the binding supplies individual state keys.
+ */
+export function isStateRecord(value) {
+    return value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
+}
 
 /**
  * Adds initial state values for a component before it has initialized.
@@ -53,7 +62,7 @@ export function parseState(component) {
             value = attributeValue;
         }
 
-        if (name === 'state' && isPlainObject(value)) {
+        if (name === 'state' && isStateRecord(value)) {
             component.state.set(value);
         } else {
             component.state[name] = value;

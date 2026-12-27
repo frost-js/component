@@ -1,4 +1,4 @@
-import { callDomMethod } from './helpers.js';
+import { callDomMethod } from '@fr0st/core';
 
 /**
  * Collects elements keyed by `x:key`.

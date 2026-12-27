@@ -1,57 +1,7 @@
-import fs from 'node:fs';
 import { expect, test } from '#test';
 import { attachMethod, defineComponent, mockComponents } from '../support/utils.js';
 
-const coreSource = fs.readFileSync(new URL(import.meta.resolve('@fr0st/core')), 'utf8');
-
 test.describe('DOM prototype access', () => {
-    test('bypasses DOM own properties and preserves ordinary values and receivers', async ({ page }) => {
-        const result = await page.evaluate(async (source) => {
-            const { callDomMethod, getDomProperty } = await import(`data:text/javascript,${encodeURIComponent(source)}`);
-            const element = document.createElement('div');
-            Object.defineProperty(element, 'localName', { value: 'overridden' });
-            element.getAttribute = () => 'overridden';
-            element.setAttribute('data-value', 'native');
-
-            const key = Symbol('method');
-            const ordinary = {
-                value: 3,
-                [key](increment) {
-                    return this.value + increment;
-                },
-            };
-            ordinary[key].apply = () => 'overridden';
-            const dictionary = Object.assign(Object.create(null), { value: 4 });
-            const fragment = document.createDocumentFragment();
-            const comment = document.createComment('marker');
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            const iframe = document.createElement('iframe');
-            document.body.append(iframe);
-            const foreignForm = iframe.contentDocument.createElement('form');
-            foreignForm.innerHTML = '<input name="localName"><input name="getAttribute">';
-            foreignForm.setAttribute('data-value', 'foreign');
-
-            return {
-                element: getDomProperty(element, 'localName'),
-                attribute: callDomMethod(element, 'getAttribute', 'data-value'),
-                ordinary: getDomProperty(ordinary, 'value'),
-                method: callDomMethod(ordinary, key, 2),
-                dictionary: getDomProperty(dictionary, 'value'),
-                string: getDomProperty('text', 'length'),
-                fragment: getDomProperty(fragment, 'nodeType'),
-                comment: getDomProperty(comment, 'nodeType'),
-                svg: getDomProperty(svg, 'localName'),
-                foreign: getDomProperty(foreignForm, 'localName'),
-                foreignAttribute: callDomMethod(foreignForm, 'getAttribute', 'data-value'),
-            };
-        }, coreSource);
-
-        expect(result).toEqual({
-            element: 'div', attribute: 'native', ordinary: 3, method: 5, dictionary: 4,
-            string: 4, fragment: 11, comment: 8, svg: 'svg', foreign: 'form', foreignAttribute: 'foreign',
-        });
-    });
-
     test('renders, updates, and autoloads when named forms shadow document APIs', async ({ page }) => {
         await defineComponent(page, 'x-doc-row', 'XDocRow', '<span>{label}</span>');
         await defineComponent(page, 'x-doc', 'XDoc', `

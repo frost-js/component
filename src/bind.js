@@ -1,9 +1,10 @@
 /** @import { default as Component } from './component.js'; */
 
+import { callDomMethod, getDomProperty, isPlainObject } from '@fr0st/core';
 import EffectScope from './effect-scope.js';
 import { createFunction, evaluator } from './evaluator.js';
-import { callDomMethod, componentSymbol, findPropertyOwner, getDomProperty, isComponent, isEmpty, isPlainObject, skipSubtree } from './helpers.js';
-import { setInitialState } from './state.js';
+import { componentSymbol, findPropertyOwner, isComponent, isEmpty, skipSubtree } from './helpers.js';
+import { isStateRecord, setInitialState } from './state.js';
 
 /**
  * Boolean attributes defined by the HTML standard.
@@ -142,12 +143,12 @@ function bindAttribute(component, element, name, value) {
             const result = callback();
 
             if (element.initialized) {
-                if (attribute === 'state' && isPlainObject(result)) {
+                if (attribute === 'state' && isStateRecord(result)) {
                     element.state.set(result);
                 } else {
                     element.state[attribute] = result;
                 }
-            } else if (attribute === 'state' && isPlainObject(result)) {
+            } else if (attribute === 'state' && isStateRecord(result)) {
                 setInitialState(element, result);
             } else {
                 setInitialState(element, { [attribute]: result });

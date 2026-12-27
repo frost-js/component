@@ -64,6 +64,18 @@ test.describe('Component attribute bindings', () => {
     });
 
     test.describe('classes', () => {
+        test('accepts class and style dictionaries without reading their constructor', async ({ page }) => {
+            await defineComponent(page, 'x-component', 'XComponent', '<div id="box" :class="classes" :style="styles"></div>');
+            const component = await mountComponent(page, '<x-component></x-component>');
+            await component.evaluate((element) => {
+                element.state.classes = { active: true, constructor: false };
+                element.state.styles = Object.assign(Object.create(null), { color: 'red' });
+            });
+
+            await expect(page.locator('#box')).toHaveClass('active');
+            await expect(page.locator('#box')).toHaveCSS('color', 'rgb(255, 0, 0)');
+        });
+
         test('binds class with array values', async ({ page }) => {
             await defineComponent(page, 'x-component', 'XComponent', '<div><div id="box" :class="classes"></div></div>');
             await page.setContent(`<x-component classes="['a', 'b']"></x-component>`);

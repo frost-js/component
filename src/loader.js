@@ -1,6 +1,7 @@
+import { callDomMethod, getDomProperty } from '@fr0st/core';
 import Component from './component.js';
 import { createFunction } from './evaluator.js';
-import { callDomMethod, getDomProperty, isComponent } from './helpers.js';
+import { isComponent } from './helpers.js';
 import { setShadowAssets } from './shadow-assets.js';
 
 const loadedScripts = new Map();

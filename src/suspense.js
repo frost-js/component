@@ -1,6 +1,7 @@
+import { callDomMethod, getDomProperty } from '@fr0st/core';
 import { bindTemplate } from './blocks.js';
 import Component from './component.js';
-import { callDomMethod, getDomProperty, waitForChildren } from './helpers.js';
+import { waitForChildren } from './helpers.js';
 
 /**
  * Provides fallback content while child components load.
