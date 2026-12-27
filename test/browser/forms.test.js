@@ -2,12 +2,35 @@ import { expect, test } from '#test';
 import { attachMethod, defineComponent, mockComponents, mountComponent, updateState, waitForComponent } from '../support/utils.js';
 
 const collisions = [
-    'component', 'localName', 'nodeType', 'attributes', 'children', 'parentNode',
-    'nextElementSibling', 'nextSibling', 'isConnected', 'classList', 'style',
-    'querySelector', 'querySelectorAll', 'getAttribute', 'setAttribute',
-    'hasAttribute', 'removeAttribute', 'toggleAttribute', 'matches', 'cloneNode',
-    'before', 'after', 'insertBefore', 'remove', 'isSameNode', 'slot',
-    'addEventListener', 'removeEventListener', 'dispatchEvent',
+    'component',
+    'localName',
+    'nodeType',
+    'attributes',
+    'children',
+    'parentNode',
+    'nextElementSibling',
+    'nextSibling',
+    'isConnected',
+    'classList',
+    'style',
+    'querySelector',
+    'querySelectorAll',
+    'getAttribute',
+    'setAttribute',
+    'hasAttribute',
+    'removeAttribute',
+    'toggleAttribute',
+    'matches',
+    'cloneNode',
+    'before',
+    'after',
+    'insertBefore',
+    'remove',
+    'isSameNode',
+    'slot',
+    'addEventListener',
+    'removeEventListener',
+    'dispatchEvent',
 ];
 
 const controls = (attribute) => collisions.map((name) => `<input ${attribute}="${name}">`).join('');
@@ -69,7 +92,10 @@ test.describe('Form named properties', () => {
                 value: 'updated',
             });
             await expect.poll(readForm).toMatchObject({
-                classes: 'updated', color: 'rgb(0, 0, 255)', value: 'updated', payload: 'updated',
+                classes: 'updated',
+                color: 'rgb(0, 0, 255)',
+                value: 'updated',
+                payload: 'updated',
             });
             await expect(page.locator('output')).toHaveText('updated');
 

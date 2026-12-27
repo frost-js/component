@@ -24,9 +24,18 @@ test.describe('DOM prototype access', () => {
         await page.evaluate(() => {
             const body = document.body;
             const names = [
-                'body', 'head', 'querySelectorAll', 'createElement', 'createRange', 'createComment',
-                'createDocumentFragment', 'createTreeWalker', 'addEventListener', 'removeEventListener',
-                'nodeType', 'children',
+                'body',
+                'head',
+                'querySelectorAll',
+                'createElement',
+                'createRange',
+                'createComment',
+                'createDocumentFragment',
+                'createTreeWalker',
+                'addEventListener',
+                'removeEventListener',
+                'nodeType',
+                'children',
             ];
             body.innerHTML = names.map((name) => `<form name="${name}"></form>`).join('');
             window._documentComponent = Document.prototype.createElement.call(document, 'x-doc');
@@ -42,12 +51,16 @@ test.describe('DOM prototype access', () => {
             resource: window._resourceLoaded,
             style: Document.prototype.querySelector.call(document, 'head style').textContent,
         }))).toEqual({
-            bodyShadowed: true, methodShadowed: true, content: 'LoadedVisibleOne', resource: true,
+            bodyShadowed: true,
+            methodShadowed: true,
+            content: 'LoadedVisibleOne',
+            resource: true,
             style: '.loaded { color: red; }',
         });
 
         await page.evaluate(() => window._documentComponent.state.set({
-            show: false, items: [{ id: 2, label: 'Two' }, { id: 1, label: 'First' }],
+            show: false,
+            items: [{ id: 2, label: 'Two' }, { id: 1, label: 'First' }],
         }));
         await expect.poll(() => page.evaluate(() => window._documentComponent.rootElement.textContent.replace(/\s+/g, '')))
             .toBe('LoadedTwoFirst');
