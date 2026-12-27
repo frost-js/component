@@ -1673,7 +1673,6 @@ function define(tagName, html, templateUrl) {
 		if (componentShadowMode) continue;
 		promises.push(loadResource(stylesheet));
 	}
-	if (!componentShadowMode) for (const styleBlock of styleBlocks) callDomMethod(getDomProperty(document, "head"), "appendChild", styleBlock);
 	return Promise.all(promises).then(() => {
 		const ComponentClass = class extends Component {
 			static shadowMode = componentShadowMode;
@@ -1689,11 +1688,12 @@ function define(tagName, html, templateUrl) {
 				return callDomMethod(elements[0], "cloneNode", true);
 			}
 		};
-		setShadowAssets(ComponentClass, {
+		if (componentShadowMode) setShadowAssets(ComponentClass, {
 			stylesheets,
 			styleBlocks
 		});
 		customElements.define(tagName, ComponentClass);
+		if (!componentShadowMode) for (const styleBlock of styleBlocks) callDomMethod(getDomProperty(document, "head"), "appendChild", styleBlock);
 	});
 }
 /**
@@ -1845,15 +1845,13 @@ var bootstrapCallback = () => {
 				for (const node of flattenElements(mutation.addedNodes)) addedNodes.add(node);
 				for (const node of flattenElements(mutation.removedNodes)) removedNodes.add(node);
 			}
-			loadComponents([...addedNodes]);
+			const connected = [...addedNodes].filter((node) => getDomProperty(node, "isConnected"));
+			loadComponents(connected);
 			for (const node of removedNodes) {
 				if (getDomProperty(node, "isConnected")) continue;
 				dismountNode(node);
 			}
-			for (const node of addedNodes) {
-				if (!getDomProperty(node, "isConnected")) continue;
-				mountNode(node);
-			}
+			for (const node of connected) mountNode(node);
 		});
 		for (const element of elements) mountNode(element);
 		mutationObserver.observe(getDomProperty(document, "body"), {

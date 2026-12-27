@@ -52,7 +52,9 @@ const bootstrapCallback = () => {
                 }
             }
 
-            loadComponents([...addedNodes]);
+            // The same mutation batch can insert and remove a component.
+            const connected = [...addedNodes].filter((node) => getDomProperty(node, 'isConnected'));
+            loadComponents(connected);
 
             for (const node of removedNodes) {
                 if (getDomProperty(node, 'isConnected')) {
@@ -62,11 +64,7 @@ const bootstrapCallback = () => {
                 dismountNode(node);
             }
 
-            for (const node of addedNodes) {
-                if (!getDomProperty(node, 'isConnected')) {
-                    continue;
-                }
-
+            for (const node of connected) {
                 mountNode(node);
             }
         });

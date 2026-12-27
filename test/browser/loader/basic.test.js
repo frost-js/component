@@ -22,6 +22,30 @@ test.describe('Component autoload', () => {
             await expect(root.locator('#msg')).toHaveText('loaded');
         });
 
+        test('skips elements removed before the observer runs', async ({ page }) => {
+            const fetched = await page.evaluate(async () => {
+                const requests = [];
+                const fetch = window.fetch;
+                window.fetch = (url) => {
+                    requests.push(url);
+                    return Promise.resolve(new Response('<div>loaded</div>'));
+                };
+
+                try {
+                    window.Component.bootstrap({ baseUrl: 'http://test.local/components' });
+                    const transient = document.body.appendChild(document.createElement('x-transient'));
+                    transient.remove();
+                    document.body.appendChild(document.createElement('x-persistent'));
+                    await customElements.whenDefined('x-persistent');
+                    return requests;
+                } finally {
+                    window.fetch = fetch;
+                }
+            });
+
+            expect(fetched).toEqual(['http://test.local/components/x-persistent']);
+        });
+
         test('does not autoload without baseUrl', async ({ page }) => {
             await page.evaluate(() => {
                 window.Component.bootstrap();

@@ -205,6 +205,7 @@ test.describe('Component autoload errors', () => {
                             status: 200,
                             contentType: 'text/html',
                             body: `
+                            <style id="retry-style">#ok { color: green }</style>
                             <script src="http://test.local/shared.js"></script>
                             <div id="ok">ok</div>
                         `,
@@ -240,6 +241,7 @@ test.describe('Component autoload errors', () => {
                 });
                 const error = await errorPromise;
 
+                await expect(page.locator('head #retry-style')).toHaveCount(0);
                 expect(error.message).toContain('Failed to load script "http://test.local/shared.js"');
                 await expect(page.locator('[x\\:component="x-script-retry"]')).toHaveCount(0);
 
@@ -251,6 +253,7 @@ test.describe('Component autoload errors', () => {
                 await expect(page.locator('[x\\:component="x-script-retry"]')).toHaveCount(1);
                 await expect(page.locator('[x\\:component="x-script-retry"]')).toHaveText('ok');
                 expect(componentRequests).toBe(2);
+                await expect(page.locator('head #retry-style')).toHaveCount(1);
                 expect(scriptRequests).toBe(2);
             });
         });

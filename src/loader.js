@@ -86,12 +86,6 @@ function define(tagName, html, templateUrl) {
         promises.push(loadResource(stylesheet));
     }
 
-    if (!componentShadowMode) {
-        for (const styleBlock of styleBlocks) {
-            callDomMethod(getDomProperty(document, 'head'), 'appendChild', styleBlock);
-        }
-    }
-
     return Promise.all(promises).then(() => {
         const ComponentClass = class extends Component {
             static shadowMode = componentShadowMode;
@@ -125,12 +119,17 @@ function define(tagName, html, templateUrl) {
             }
         };
 
-        setShadowAssets(ComponentClass, {
-            stylesheets,
-            styleBlocks,
-        });
+        if (componentShadowMode) {
+            setShadowAssets(ComponentClass, { stylesheets, styleBlocks });
+        }
 
         customElements.define(tagName, ComponentClass);
+
+        if (!componentShadowMode) {
+            for (const styleBlock of styleBlocks) {
+                callDomMethod(getDomProperty(document, 'head'), 'appendChild', styleBlock);
+            }
+        }
     });
 }
 
