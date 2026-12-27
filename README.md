@@ -47,13 +47,13 @@ The ESM bundle imports `@fr0st/core` and `@fr0st/state`. Map both dependencies w
 <script type="importmap">
 {
     "imports": {
-        "@fr0st/core": "https://cdn.jsdelivr.net/npm/@fr0st/core@4/dist/frost-core.esm.min.js",
-        "@fr0st/state": "https://cdn.jsdelivr.net/npm/@fr0st/state@1/dist/frost-state.esm.min.js"
+        "@fr0st/core": "https://cdn.jsdelivr.net/npm/@fr0st/core@5/dist/frost-core.esm.min.js",
+        "@fr0st/state": "https://cdn.jsdelivr.net/npm/@fr0st/state@2/dist/frost-state.esm.min.js"
     }
 }
 </script>
 <script type="module">
-    import Component from 'https://cdn.jsdelivr.net/npm/@fr0st/component@3/dist/frost-component.esm.min.js';
+    import Component from 'https://cdn.jsdelivr.net/npm/@fr0st/component@4/dist/frost-component.esm.min.js';
 
     Component.bootstrap({ baseUrl: '/components', extension: 'html' });
 </script>
@@ -66,7 +66,7 @@ Load the bundle from your own copy or a CDN:
 ```html
 <script src="/path/to/dist/frost-component.min.js"></script>
 <!-- or -->
-<script src="https://cdn.jsdelivr.net/npm/@fr0st/component@3/dist/frost-component.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@fr0st/component@4/dist/frost-component.min.js"></script>
 <script>
     Component.bootstrap({ baseUrl: '/components', extension: 'html' });
 </script>
@@ -93,7 +93,7 @@ Point `Component.bootstrap()` at a folder of component templates and drop `x-*` 
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <script src="https://cdn.jsdelivr.net/npm/@fr0st/component@3/dist/frost-component.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@fr0st/component@4/dist/frost-component.min.js"></script>
 </head>
 <body>
     <script>
