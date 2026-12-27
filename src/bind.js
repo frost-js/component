@@ -3,7 +3,7 @@
 import { parseBlocks, processConditionals, processLoops } from './blocks.js';
 import EffectScope from './effect-scope.js';
 import { createFunction, evaluator } from './evaluator.js';
-import { callDOMMethod, componentSymbol, findPropertyOwner, getDOMProperty, isComponent, isEmpty, isPlainObject, skipSubtree } from './helpers.js';
+import { callDomMethod, componentSymbol, findPropertyOwner, getDomProperty, isComponent, isEmpty, isPlainObject, skipSubtree } from './helpers.js';
 import { setInitialState } from './state.js';
 
 /**
@@ -71,16 +71,16 @@ export function bind(component, element) {
         return;
     }
 
-    const end = getDOMProperty(element, 'nodeType') === Node.COMMENT_NODE ? element.fallback.end : null;
-    const walker = callDOMMethod(document, 'createTreeWalker',
-        end ? getDOMProperty(element, 'parentNode') : element,
+    const end = getDomProperty(element, 'nodeType') === Node.COMMENT_NODE ? element.fallback.end : null;
+    const walker = callDomMethod(document, 'createTreeWalker',
+        end ? getDomProperty(element, 'parentNode') : element,
         NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT,
     );
 
     const bindElement = (node) => {
-        for (const attribute of [...getDOMProperty(node, 'attributes')]) {
-            const name = getDOMProperty(attribute, 'name');
-            const value = getDOMProperty(attribute, 'value');
+        for (const attribute of [...getDomProperty(node, 'attributes')]) {
+            const name = getDomProperty(attribute, 'name');
+            const value = getDomProperty(attribute, 'value');
 
             if (name.startsWith('.')) {
                 bindProperty(component, node, name, value);
@@ -97,7 +97,7 @@ export function bind(component, element) {
     walker.currentNode = element;
     let node = end ? walker.nextNode() : element;
     while (node && node !== end) {
-        if (getDOMProperty(node, 'nodeType') === Node.ELEMENT_NODE) {
+        if (getDomProperty(node, 'nodeType') === Node.ELEMENT_NODE) {
             if (node[componentSymbol] && node[componentSymbol] !== component) {
                 // Skip subtrees owned by other components.
                 node = skipSubtree(walker);
@@ -110,7 +110,7 @@ export function bind(component, element) {
             if (node instanceof HTMLTemplateElement && !templateBindings.has(node)) {
                 templateBindings.set(node, { component, scope: EffectScope.get(component) });
             }
-        } else if (getDOMProperty(node, 'nodeType') === Node.TEXT_NODE) {
+        } else if (getDomProperty(node, 'nodeType') === Node.TEXT_NODE) {
             bindText(component, node);
         } else if (node.fallback) {
             node.fallback.bind(component);
@@ -129,7 +129,7 @@ export function bind(component, element) {
  */
 export function bindTemplate(component, template) {
     const binding = templateBindings.get(template) || { component, scope: EffectScope.get(component) };
-    const fragment = callDOMMethod(getDOMProperty(template, 'content'), 'cloneNode', true);
+    const fragment = callDomMethod(getDomProperty(template, 'content'), 'cloneNode', true);
     let dispose = () => { };
 
     binding.scope.run(() => {
@@ -142,7 +142,7 @@ export function bindTemplate(component, template) {
         });
     });
 
-    callDOMMethod(template, 'replaceWith', fragment);
+    callDomMethod(template, 'replaceWith', fragment);
     return dispose;
 }
 
@@ -154,7 +154,7 @@ export function bindTemplate(component, template) {
  * @param {string} value The attribute expression string.
  */
 function bindAttribute(component, element, name, value) {
-    callDOMMethod(element, 'removeAttribute', name);
+    callDomMethod(element, 'removeAttribute', name);
 
     if (!value) {
         return;
@@ -163,7 +163,7 @@ function bindAttribute(component, element, name, value) {
     const attribute = name.slice(1);
     const callback = evaluator(component, value, ['attribute', attribute]);
 
-    if (isComponent(getDOMProperty(element, 'localName'))) {
+    if (isComponent(getDomProperty(element, 'localName'))) {
         component.effect(() => {
             const result = callback();
 
@@ -187,7 +187,7 @@ function bindAttribute(component, element, name, value) {
         case 'class':
             component.effect(() => {
                 const result = callback();
-                const classList = getDOMProperty(element, 'classList');
+                const classList = getDomProperty(element, 'classList');
 
                 if (previous) {
                     classList.remove(...previous);
@@ -216,7 +216,7 @@ function bindAttribute(component, element, name, value) {
         case 'style':
             component.effect(() => {
                 const result = callback();
-                const style = getDOMProperty(element, 'style');
+                const style = getDomProperty(element, 'style');
 
                 if (previous?.type === 'string') {
                     style.cssText = '';
@@ -258,11 +258,11 @@ function bindAttribute(component, element, name, value) {
                 const result = callback();
 
                 if (typeof result === 'boolean' && booleanAttributes.has(attribute)) {
-                    callDOMMethod(element, 'toggleAttribute', attribute, result);
+                    callDomMethod(element, 'toggleAttribute', attribute, result);
                 } else if (isEmpty(result)) {
-                    callDOMMethod(element, 'removeAttribute', attribute);
+                    callDomMethod(element, 'removeAttribute', attribute);
                 } else {
-                    callDOMMethod(element, 'setAttribute', attribute, result);
+                    callDomMethod(element, 'setAttribute', attribute, result);
                 }
             });
             break;
@@ -277,7 +277,7 @@ function bindAttribute(component, element, name, value) {
  * @param {string} value The handler attribute value.
  */
 function bindEvent(component, element, name, value) {
-    callDOMMethod(element, 'removeAttribute', name);
+    callDomMethod(element, 'removeAttribute', name);
 
     const params = name.slice(1).split('.');
     const eventName = params.shift();
@@ -350,26 +350,26 @@ function bindEvent(component, element, name, value) {
         passive: params.includes('passive'),
     };
 
-    const followElement = isComponent(getDOMProperty(element, 'localName')) && !componentEvents.has(eventName);
+    const followElement = isComponent(getDomProperty(element, 'localName')) && !componentEvents.has(eventName);
     let target = followElement && element.initialized ? element.element : element;
     const update = ({ detail }) => {
-        callDOMMethod(target, 'removeEventListener', eventName, handler, options);
+        callDomMethod(target, 'removeEventListener', eventName, handler, options);
         target = detail.element;
 
         if (!once || !ran) {
-            callDOMMethod(target, 'addEventListener', eventName, handler, options);
+            callDomMethod(target, 'addEventListener', eventName, handler, options);
         }
     };
 
-    callDOMMethod(target, 'addEventListener', eventName, handler, options);
+    callDomMethod(target, 'addEventListener', eventName, handler, options);
 
     if (followElement) {
-        callDOMMethod(element, 'addEventListener', 'elementchange', update);
+        callDomMethod(element, 'addEventListener', 'elementchange', update);
     }
 
     EffectScope.get(component).addCleanup(() => {
-        callDOMMethod(target, 'removeEventListener', eventName, handler, options);
-        callDOMMethod(element, 'removeEventListener', 'elementchange', update);
+        callDomMethod(target, 'removeEventListener', eventName, handler, options);
+        callDomMethod(element, 'removeEventListener', 'elementchange', update);
     });
 }
 
@@ -381,7 +381,7 @@ function bindEvent(component, element, name, value) {
  * @param {string} value The state key to bind.
  */
 function bindInput(component, element, name, value) {
-    callDOMMethod(element, 'removeAttribute', name);
+    callDomMethod(element, 'removeAttribute', name);
 
     if (!value) {
         return;
@@ -389,21 +389,21 @@ function bindInput(component, element, name, value) {
 
     let update;
 
-    if (callDOMMethod(element, 'matches', 'input[type="checkbox"]')) {
+    if (callDomMethod(element, 'matches', 'input[type="checkbox"]')) {
         component.state(value, false);
 
         update = () => {
             if (Array.isArray(component.state[value])) {
-                element.checked = component.state[value].includes(getDOMProperty(element, 'value'));
+                element.checked = component.state[value].includes(getDomProperty(element, 'value'));
             } else {
                 element.checked = Boolean(component.state[value]);
             }
         };
 
-        callDOMMethod(element, 'addEventListener', 'change', () => {
-            const checked = getDOMProperty(element, 'checked');
+        callDomMethod(element, 'addEventListener', 'change', () => {
+            const checked = getDomProperty(element, 'checked');
             if (Array.isArray(component.state[value])) {
-                const inputValue = getDOMProperty(element, 'value');
+                const inputValue = getDomProperty(element, 'value');
                 if (checked) {
                     if (!component.state[value].includes(inputValue)) {
                         component.state[value] = [...component.state[value], inputValue];
@@ -416,23 +416,23 @@ function bindInput(component, element, name, value) {
                 component.state[value] = checked;
             }
         });
-    } else if (callDOMMethod(element, 'matches', 'input[type="radio"]')) {
+    } else if (callDomMethod(element, 'matches', 'input[type="radio"]')) {
         update = () => {
             // eslint-disable-next-line eqeqeq -- DOM input values are strings and may represent numeric state.
-            element.checked = component.state[value] == getDOMProperty(element, 'value');
+            element.checked = component.state[value] == getDomProperty(element, 'value');
         };
 
-        callDOMMethod(element, 'addEventListener', 'change', () => {
-            const inputValue = getDOMProperty(element, 'value');
-            if (getDOMProperty(element, 'checked')) {
+        callDomMethod(element, 'addEventListener', 'change', () => {
+            const inputValue = getDomProperty(element, 'value');
+            if (getDomProperty(element, 'checked')) {
                 component.state[value] = inputValue;
             // eslint-disable-next-line eqeqeq -- DOM input values are strings and may represent numeric state.
             } else if (component.state[value] == inputValue) {
                 component.state[value] = undefined;
             }
         });
-    } else if (callDOMMethod(element, 'matches', 'input, select, textarea')) {
-        const multiple = callDOMMethod(element, 'matches', 'select[multiple]');
+    } else if (callDomMethod(element, 'matches', 'input, select, textarea')) {
+        const multiple = callDomMethod(element, 'matches', 'select[multiple]');
 
         if (multiple) {
             component.state(value, []);
@@ -441,8 +441,8 @@ function bindInput(component, element, name, value) {
         update = multiple ?
             () => {
                 const values = component.state[value];
-                for (const option of getDOMProperty(element, 'options')) {
-                    option.selected = Array.isArray(values) && values.includes(getDOMProperty(option, 'value'));
+                for (const option of getDomProperty(element, 'options')) {
+                    option.selected = Array.isArray(values) && values.includes(getDomProperty(option, 'value'));
                 }
             } :
             () => {
@@ -453,16 +453,16 @@ function bindInput(component, element, name, value) {
 
         const change = multiple ?
             () => {
-                component.state[value] = [...getDOMProperty(element, 'selectedOptions')].map((option) => getDOMProperty(option, 'value'));
+                component.state[value] = [...getDomProperty(element, 'selectedOptions')].map((option) => getDomProperty(option, 'value'));
             } :
             () => {
-                component.state[value] = getDOMProperty(element, 'value');
+                component.state[value] = getDomProperty(element, 'value');
             };
 
-        callDOMMethod(element, 'addEventListener', 'change', change);
+        callDomMethod(element, 'addEventListener', 'change', change);
 
         if (!multiple) {
-            callDOMMethod(element, 'addEventListener', 'input', change);
+            callDomMethod(element, 'addEventListener', 'input', change);
         }
     }
 
@@ -472,9 +472,9 @@ function bindInput(component, element, name, value) {
 
     component.effect(update);
 
-    if (callDOMMethod(element, 'matches', 'input[type="checkbox"], input[type="radio"], select')) {
+    if (callDomMethod(element, 'matches', 'input[type="checkbox"], input[type="radio"], select')) {
         // DOM value and option changes also affect the current selection.
-        const select = getDOMProperty(element, 'localName') === 'select';
+        const select = getDomProperty(element, 'localName') === 'select';
         const observer = new MutationObserver(update);
         observer.observe(element, {
             attributeFilter: ['value'],
@@ -494,7 +494,7 @@ function bindInput(component, element, name, value) {
  * @param {string} value The property expression string.
  */
 function bindProperty(component, element, name, value) {
-    callDOMMethod(element, 'removeAttribute', name);
+    callDomMethod(element, 'removeAttribute', name);
 
     if (!value) {
         return;
@@ -502,7 +502,7 @@ function bindProperty(component, element, name, value) {
 
     const property = name.slice(1)
         .replace(/-([a-z])/g, (_, char) => char.toUpperCase());
-    const tagName = getDOMProperty(element, 'localName');
+    const tagName = getDomProperty(element, 'localName');
 
     const setup = () => {
         const owner = findPropertyOwner(element, property, { includeSelf: false });
@@ -523,11 +523,11 @@ function bindProperty(component, element, name, value) {
         });
     };
 
-    if (tagName.includes('-') && !callDOMMethod(element, 'matches', ':defined')) {
+    if (tagName.includes('-') && !callDomMethod(element, 'matches', ':defined')) {
         const scope = EffectScope.get(component);
         customElements.whenDefined(tagName).then(() => scope.run(() => {
             customElements.upgrade(element);
-            if (callDOMMethod(element, 'matches', ':defined')) {
+            if (callDomMethod(element, 'matches', ':defined')) {
                 setup();
             }
         }));
@@ -547,7 +547,7 @@ function bindText(component, node) {
         return;
     }
 
-    const raw = getDOMProperty(node, 'textContent');
+    const raw = getDomProperty(node, 'textContent');
     if (!raw || !raw.includes('{')) {
         return;
     }

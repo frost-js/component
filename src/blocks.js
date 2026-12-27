@@ -1,17 +1,17 @@
 /** @import { default as Component } from './component.js'; */
 
 import { bind } from './bind.js';
-import DOMRegion from './dom-region.js';
+import DomRegion from './dom-region.js';
 import EffectScope from './effect-scope.js';
 import { evaluator } from './evaluator.js';
-import { callDOMMethod, getDOMProperty, isComponent, skipSubtree } from './helpers.js';
+import { callDomMethod, getDomProperty, isComponent, skipSubtree } from './helpers.js';
 import { setInitialState } from './state.js';
 
 /**
  * @typedef {object} ConditionalCase
  * @property {string} condition The condition expression for the case.
  * @property {Element} element The template element for the case.
- * @property {DOMRegion} region The case's DOM boundaries and retained content.
+ * @property {DomRegion} region The case's DOM boundaries and retained content.
  */
 
 /**
@@ -31,21 +31,21 @@ import { setInitialState } from './state.js';
  * @returns {[ConditionalCase[][], LoopBlock[]]} The collected conditionals and loops.
  */
 export function parseBlocks(element, conditionals = [], loops = []) {
-    const end = getDOMProperty(element, 'nodeType') === Node.COMMENT_NODE ? element.fallback.end : null;
-    const walker = callDOMMethod(document, 'createTreeWalker',
-        end ? getDOMProperty(element, 'parentNode') : element,
+    const end = getDomProperty(element, 'nodeType') === Node.COMMENT_NODE ? element.fallback.end : null;
+    const walker = callDomMethod(document, 'createTreeWalker',
+        end ? getDomProperty(element, 'parentNode') : element,
         NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT,
         {
             acceptNode(node) {
-                if (getDOMProperty(node, 'nodeType') === Node.COMMENT_NODE) {
+                if (getDomProperty(node, 'nodeType') === Node.COMMENT_NODE) {
                     return node === end || node.fallback ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
                 }
 
-                if (callDOMMethod(node, 'hasAttribute', 'x:else') || callDOMMethod(node, 'hasAttribute', 'x:else-if')) {
+                if (callDomMethod(node, 'hasAttribute', 'x:else') || callDomMethod(node, 'hasAttribute', 'x:else-if')) {
                     return NodeFilter.FILTER_REJECT;
                 }
 
-                return (callDOMMethod(node, 'hasAttribute', 'x:if') || callDOMMethod(node, 'hasAttribute', 'x:each')) ?
+                return (callDomMethod(node, 'hasAttribute', 'x:if') || callDomMethod(node, 'hasAttribute', 'x:each')) ?
                     NodeFilter.FILTER_ACCEPT :
                     NodeFilter.FILTER_SKIP;
             },
@@ -56,7 +56,7 @@ export function parseBlocks(element, conditionals = [], loops = []) {
     walker.currentNode = element;
     let node = walker.nextNode();
     while (node && node !== end) {
-        if (getDOMProperty(node, 'nodeType') === Node.COMMENT_NODE) {
+        if (getDomProperty(node, 'nodeType') === Node.COMMENT_NODE) {
             walker.currentNode = node.fallback.end;
             node = walker.nextNode();
         } else {
@@ -66,8 +66,8 @@ export function parseBlocks(element, conditionals = [], loops = []) {
     }
 
     for (const node of nodes) {
-        const hasConditional = callDOMMethod(node, 'hasAttribute', 'x:if');
-        const hasLoop = callDOMMethod(node, 'hasAttribute', 'x:each');
+        const hasConditional = callDomMethod(node, 'hasAttribute', 'x:if');
+        const hasLoop = callDomMethod(node, 'hasAttribute', 'x:each');
 
         if (hasConditional && hasLoop) {
             throw new Error('Conditional elements cannot be looped');
@@ -89,42 +89,42 @@ export function parseBlocks(element, conditionals = [], loops = []) {
  * @returns {ConditionalCase[]} The conditional cases for the element.
  */
 function parseConditional(element) {
-    const condition = callDOMMethod(element, 'getAttribute', 'x:if');
-    callDOMMethod(element, 'removeAttribute', 'x:if');
+    const condition = callDomMethod(element, 'getAttribute', 'x:if');
+    callDomMethod(element, 'removeAttribute', 'x:if');
 
-    const start = callDOMMethod(document, 'createComment', `if[${condition}]`);
-    const end = callDOMMethod(document, 'createComment', `/if[${condition}]`);
+    const start = callDomMethod(document, 'createComment', `if[${condition}]`);
+    const end = callDomMethod(document, 'createComment', `/if[${condition}]`);
 
-    callDOMMethod(element, 'before', start);
-    callDOMMethod(element, 'after', end);
+    callDomMethod(element, 'before', start);
+    callDomMethod(element, 'after', end);
 
     const cases = [];
     cases.push({ condition, element, start, end });
 
     let next = element;
-    while (next = getDOMProperty(next, 'nextElementSibling')) {
-        if (callDOMMethod(next, 'hasAttribute', 'x:else-if')) {
-            const condition = callDOMMethod(next, 'getAttribute', 'x:else-if');
-            callDOMMethod(next, 'removeAttribute', 'x:else-if');
+    while (next = getDomProperty(next, 'nextElementSibling')) {
+        if (callDomMethod(next, 'hasAttribute', 'x:else-if')) {
+            const condition = callDomMethod(next, 'getAttribute', 'x:else-if');
+            callDomMethod(next, 'removeAttribute', 'x:else-if');
 
-            const start = callDOMMethod(document, 'createComment', `else-if[${condition}]`);
-            const end = callDOMMethod(document, 'createComment', `/else-if[${condition}]`);
+            const start = callDomMethod(document, 'createComment', `else-if[${condition}]`);
+            const end = callDomMethod(document, 'createComment', `/else-if[${condition}]`);
 
-            callDOMMethod(next, 'before', start);
-            callDOMMethod(next, 'after', end);
+            callDomMethod(next, 'before', start);
+            callDomMethod(next, 'after', end);
 
             cases.push({ condition, element: next, start, end });
             continue;
         }
 
-        if (callDOMMethod(next, 'hasAttribute', 'x:else')) {
-            callDOMMethod(next, 'removeAttribute', 'x:else');
+        if (callDomMethod(next, 'hasAttribute', 'x:else')) {
+            callDomMethod(next, 'removeAttribute', 'x:else');
 
-            const start = callDOMMethod(document, 'createComment', `else`);
-            const end = callDOMMethod(document, 'createComment', `/else`);
+            const start = callDomMethod(document, 'createComment', `else`);
+            const end = callDomMethod(document, 'createComment', `/else`);
 
-            callDOMMethod(next, 'before', start);
-            callDOMMethod(next, 'after', end);
+            callDomMethod(next, 'before', start);
+            callDomMethod(next, 'after', end);
 
             cases.push({ condition: '{true}', element: next, start, end });
         }
@@ -133,10 +133,10 @@ function parseConditional(element) {
     }
 
     return cases.map(({ condition, element, start, end }) => {
-        start.slot = callDOMMethod(element, 'getAttribute', 'slot') || '';
+        start.slot = callDomMethod(element, 'getAttribute', 'slot') || '';
         end.slot = start.slot;
 
-        const region = new DOMRegion(start, end);
+        const region = new DomRegion(start, end);
         region.hide();
 
         return { condition, element, region };
@@ -149,24 +149,24 @@ function parseConditional(element) {
  * @returns {LoopBlock} The parsed loop metadata.
  */
 function parseLoop(element) {
-    if (!isComponent(getDOMProperty(element, 'localName'))) {
+    if (!isComponent(getDomProperty(element, 'localName'))) {
         throw new Error('Loop elements must be components');
     }
 
-    const iterable = callDOMMethod(element, 'getAttribute', 'x:each') || 'items';
-    const identifier = callDOMMethod(element, 'getAttribute', 'x:id') || 'id';
-    callDOMMethod(element, 'removeAttribute', 'x:each');
-    callDOMMethod(element, 'removeAttribute', 'x:id');
+    const iterable = callDomMethod(element, 'getAttribute', 'x:each') || 'items';
+    const identifier = callDomMethod(element, 'getAttribute', 'x:id') || 'id';
+    callDomMethod(element, 'removeAttribute', 'x:each');
+    callDomMethod(element, 'removeAttribute', 'x:id');
 
-    const start = callDOMMethod(document, 'createComment', `each[${iterable}]`);
-    const end = callDOMMethod(document, 'createComment', `/each[${iterable}]`);
-    start.slot = callDOMMethod(element, 'getAttribute', 'slot') || '';
+    const start = callDomMethod(document, 'createComment', `each[${iterable}]`);
+    const end = callDomMethod(document, 'createComment', `/each[${iterable}]`);
+    start.slot = callDomMethod(element, 'getAttribute', 'slot') || '';
     end.slot = start.slot;
 
-    const parent = getDOMProperty(element, 'parentNode');
-    callDOMMethod(parent, 'insertBefore', start, element);
-    callDOMMethod(parent, 'insertBefore', end, element);
-    callDOMMethod(element, 'remove');
+    const parent = getDomProperty(element, 'parentNode');
+    callDomMethod(parent, 'insertBefore', start, element);
+    callDomMethod(parent, 'insertBefore', end, element);
+    callDomMethod(element, 'remove');
 
     return { iterable, identifier, element, start, end };
 }
@@ -265,7 +265,7 @@ export function processLoops(component, loops) {
                         setInitialState(loopComponent, state);
                     }
                 } else {
-                    const loopComponent = callDOMMethod(element, 'cloneNode', true);
+                    const loopComponent = callDomMethod(element, 'cloneNode', true);
                     setInitialState(loopComponent, item);
 
                     const [nestedConditionals, nestedLoops] = parseBlocks(loopComponent);
@@ -277,17 +277,17 @@ export function processLoops(component, loops) {
                     });
 
                     // Keep row boundaries when a component replaces or unwraps its root.
-                    const region = new DOMRegion(callDOMMethod(document, 'createComment', 'item'), callDOMMethod(document, 'createComment', '/item'));
+                    const region = new DomRegion(callDomMethod(document, 'createComment', 'item'), callDomMethod(document, 'createComment', '/item'));
                     region.start.slot = start.slot;
                     region.end.slot = end.slot;
 
-                    const fragment = callDOMMethod(document, 'createDocumentFragment');
-                    callDOMMethod(fragment, 'append', region.start, loopComponent, region.end);
+                    const fragment = callDomMethod(document, 'createDocumentFragment');
+                    callDomMethod(fragment, 'append', region.start, loopComponent, region.end);
 
                     record = { component: loopComponent, dispose, region };
                 }
 
-                record.region.moveBefore(getDOMProperty(previousNode, 'nextSibling'));
+                record.region.moveBefore(getDomProperty(previousNode, 'nextSibling'));
                 previousNode = record.region.end;
 
                 record.stateKeys = Object.keys(item);

@@ -5,7 +5,7 @@ import { bind } from './bind.js';
 import { parseBlocks, processConditionals, processLoops } from './blocks.js';
 import EffectScope from './effect-scope.js';
 import { parseElements } from './element.js';
-import { callDOMMethod, componentSymbol, findChildren, findParent, getDOMProperty, isComponent, waitForChildren } from './helpers.js';
+import { callDomMethod, componentSymbol, findChildren, findParent, getDomProperty, isComponent, waitForChildren } from './helpers.js';
 import { getShadowAssets } from './shadow-assets.js';
 import { parseSlots, processSlots } from './slots.js';
 import { parseState } from './state.js';
@@ -46,25 +46,25 @@ export default class Component extends HTMLElement {
     constructor() {
         super();
 
-        const tagName = getDOMProperty(this, 'localName');
+        const tagName = getDomProperty(this, 'localName');
         if (!isComponent(tagName)) {
             throw new Error('Components must begin with "x-"');
         }
 
         this.#shadowRoot = this.constructor.shadowMode ?
-            callDOMMethod(this, 'attachShadow', {
+            callDomMethod(this, 'attachShadow', {
                 mode: this.constructor.shadowMode,
             }) :
             null;
 
         this.#rootElement = this.render();
 
-        if (callDOMMethod(this.#rootElement, 'querySelector', 'slot:is([x\\:if], [x\\:else-if], [x\\:else], [x\\:each])')) {
+        if (callDomMethod(this.#rootElement, 'querySelector', 'slot:is([x\\:if], [x\\:else-if], [x\\:else], [x\\:each])')) {
             throw new Error('Slot elements cannot have conditional or loop directives');
         }
 
         this.#rootElement[componentSymbol] = this;
-        callDOMMethod(this.#rootElement, 'setAttribute', 'x:component', tagName);
+        callDomMethod(this.#rootElement, 'setAttribute', 'x:component', tagName);
 
         for (const [key, element] of parseElements(this.#rootElement)) {
             if (key in this) {
@@ -77,22 +77,22 @@ export default class Component extends HTMLElement {
         this.#slots = this.#shadowRoot ? {} : parseSlots(this.#rootElement);
 
         if (this.#shadowRoot) {
-            const fragment = callDOMMethod(document, 'createDocumentFragment');
+            const fragment = callDomMethod(document, 'createDocumentFragment');
             const { styleBlocks, stylesheets } = getShadowAssets(this.constructor);
 
             for (const stylesheet of stylesheets) {
-                if (!callDOMMethod(stylesheet, 'getAttribute', 'href')?.trim()) {
+                if (!callDomMethod(stylesheet, 'getAttribute', 'href')?.trim()) {
                     continue;
                 }
 
-                callDOMMethod(fragment, 'appendChild', callDOMMethod(stylesheet, 'cloneNode', true));
+                callDomMethod(fragment, 'appendChild', callDomMethod(stylesheet, 'cloneNode', true));
             }
 
             for (const styleBlock of styleBlocks) {
-                callDOMMethod(fragment, 'appendChild', callDOMMethod(styleBlock, 'cloneNode', true));
+                callDomMethod(fragment, 'appendChild', callDomMethod(styleBlock, 'cloneNode', true));
             }
 
-            callDOMMethod(this.#shadowRoot, 'appendChild', fragment);
+            callDomMethod(this.#shadowRoot, 'appendChild', fragment);
         }
     }
 
@@ -202,11 +202,11 @@ export default class Component extends HTMLElement {
         // don't initialize slot components until they have been assigned
         if (
             parentComponent &&
-            callDOMMethod(parentComponent, 'contains', this) &&
+            callDomMethod(parentComponent, 'contains', this) &&
             parentComponent.renderRoot === parentComponent.rootElement
         ) {
-            callDOMMethod(parentComponent, 'addEventListener', 'initialized', () => {
-                if (this.#connected || !callDOMMethod(parentComponent, 'contains', this)) {
+            callDomMethod(parentComponent, 'addEventListener', 'initialized', () => {
+                if (this.#connected || !callDomMethod(parentComponent, 'contains', this)) {
                     return;
                 }
 
@@ -216,7 +216,7 @@ export default class Component extends HTMLElement {
         }
 
         setTimeout(() => {
-            if (this.#connected || !getDOMProperty(this, 'isConnected') || !getDOMProperty(this, 'parentNode')) {
+            if (this.#connected || !getDomProperty(this, 'isConnected') || !getDomProperty(this, 'parentNode')) {
                 return;
             }
 
@@ -224,13 +224,13 @@ export default class Component extends HTMLElement {
             this.onConnected();
 
             const event = new Event('connected');
-            callDOMMethod(this, 'dispatchEvent', event);
+            callDomMethod(this, 'dispatchEvent', event);
 
             const parentComponent = this.parentComponent;
 
             const initializedPromise = parentComponent && !parentComponent.initialized ?
                 new Promise((resolve) => {
-                    callDOMMethod(parentComponent, 'addEventListener', 'initialized', resolve, { once: true });
+                    callDomMethod(parentComponent, 'addEventListener', 'initialized', resolve, { once: true });
                 }) :
                 Promise.resolve();
 
@@ -269,7 +269,7 @@ export default class Component extends HTMLElement {
             composed: true,
         });
 
-        callDOMMethod(this.element, 'dispatchEvent', event);
+        callDomMethod(this.element, 'dispatchEvent', event);
     }
 
     /**
@@ -338,7 +338,7 @@ export default class Component extends HTMLElement {
         if (this.loaded) {
             callback();
         } else {
-            callDOMMethod(this, 'addEventListener', 'loaded', callback, { once: true });
+            callDomMethod(this, 'addEventListener', 'loaded', callback, { once: true });
         }
     }
 
@@ -348,39 +348,39 @@ export default class Component extends HTMLElement {
      * @throws {Error} When the template does not render exactly one supported root element.
      */
     render() {
-        const fragment = callDOMMethod(document, 'createRange')
+        const fragment = callDomMethod(document, 'createRange')
             .createContextualFragment(this.constructor.template);
 
         if (this.constructor.shadowMode) {
             const { styleBlocks, stylesheets } = getShadowAssets(this.constructor);
 
-            for (const node of [...getDOMProperty(fragment, 'children')]) {
-                if (callDOMMethod(node, 'matches', 'style')) {
-                    if (!styleBlocks.some((block) => callDOMMethod(block, 'isEqualNode', node))) {
+            for (const node of [...getDomProperty(fragment, 'children')]) {
+                if (callDomMethod(node, 'matches', 'style')) {
+                    if (!styleBlocks.some((block) => callDomMethod(block, 'isEqualNode', node))) {
                         styleBlocks.push(node);
                     }
 
-                    callDOMMethod(node, 'remove');
-                } else if (callDOMMethod(node, 'matches', 'link[rel="stylesheet"]')) {
-                    if (!stylesheets.some((sheet) => callDOMMethod(sheet, 'isEqualNode', node))) {
+                    callDomMethod(node, 'remove');
+                } else if (callDomMethod(node, 'matches', 'link[rel="stylesheet"]')) {
+                    if (!stylesheets.some((sheet) => callDomMethod(sheet, 'isEqualNode', node))) {
                         stylesheets.push(node);
                     }
 
-                    callDOMMethod(node, 'remove');
+                    callDomMethod(node, 'remove');
                 }
             }
         }
 
-        if (getDOMProperty(fragment, 'childElementCount') !== 1) {
+        if (getDomProperty(fragment, 'childElementCount') !== 1) {
             throw new Error('Components must only render a single element');
         }
 
-        const element = getDOMProperty(fragment, 'firstElementChild');
-        if (callDOMMethod(element, 'matches', 'slot')) {
+        const element = getDomProperty(fragment, 'firstElementChild');
+        if (callDomMethod(element, 'matches', 'slot')) {
             throw new Error('Components cannot render a root slot element');
         }
 
-        if (callDOMMethod(element, 'matches', 'x-suspense')) {
+        if (callDomMethod(element, 'matches', 'x-suspense')) {
             throw new Error('Components cannot render a root x-suspense element');
         }
 
@@ -402,27 +402,27 @@ export default class Component extends HTMLElement {
      * Initializes the component's DOM, bindings, and lifecycle after its parent is ready.
      */
     #initializeComponent() {
-        if (!getDOMProperty(this, 'isConnected') || !getDOMProperty(this, 'parentNode')) {
+        if (!getDomProperty(this, 'isConnected') || !getDomProperty(this, 'parentNode')) {
             this.#connected = false;
             return;
         }
 
-        callDOMMethod(this, 'addEventListener', 'mounted', () => {
+        callDomMethod(this, 'addEventListener', 'mounted', () => {
             this.#mounted = true;
             this.#visible = true;
             this.#flushPendingEffects();
         });
 
-        callDOMMethod(this, 'addEventListener', 'dismounted', () => {
+        callDomMethod(this, 'addEventListener', 'dismounted', () => {
             this.#mounted = false;
         });
 
-        callDOMMethod(this, 'addEventListener', 'visible', () => {
+        callDomMethod(this, 'addEventListener', 'visible', () => {
             this.#visible = true;
             this.#flushPendingEffects();
         });
 
-        callDOMMethod(this, 'addEventListener', 'invisible', () => {
+        callDomMethod(this, 'addEventListener', 'invisible', () => {
             this.#visible = false;
         });
 
@@ -437,16 +437,16 @@ export default class Component extends HTMLElement {
         parseState(this);
 
         if (this.#shadowRoot) {
-            callDOMMethod(this.#shadowRoot, 'appendChild', this.#rootElement);
+            callDomMethod(this.#shadowRoot, 'appendChild', this.#rootElement);
         } else {
-            const slot = callDOMMethod(this, 'getAttribute', 'slot');
+            const slot = callDomMethod(this, 'getAttribute', 'slot');
             if (slot !== null) {
-                callDOMMethod(this.#rootElement, 'setAttribute', 'slot', slot);
+                callDomMethod(this.#rootElement, 'setAttribute', 'slot', slot);
             }
 
             // replace element
-            callDOMMethod(getDOMProperty(this, 'parentNode'), 'insertBefore', this.#rootElement, this);
-            callDOMMethod(this, 'remove');
+            callDomMethod(getDomProperty(this, 'parentNode'), 'insertBefore', this.#rootElement, this);
+            callDomMethod(this, 'remove');
             this.#setElement(this.#rootElement);
         }
 
@@ -463,13 +463,13 @@ export default class Component extends HTMLElement {
         processLoops(this, loops);
 
         const event = new Event('initialized');
-        callDOMMethod(this, 'dispatchEvent', event);
+        callDomMethod(this, 'dispatchEvent', event);
 
         this.#waitForLoad().then(() => {
             this.#loaded = true;
 
             const event = new Event('loaded');
-            callDOMMethod(this, 'dispatchEvent', event);
+            callDomMethod(this, 'dispatchEvent', event);
         });
     }
 
@@ -491,7 +491,7 @@ export default class Component extends HTMLElement {
             owner.#setElement(element);
         }
 
-        callDOMMethod(this, 'dispatchEvent', new CustomEvent('elementchange', {
+        callDomMethod(this, 'dispatchEvent', new CustomEvent('elementchange', {
             detail: { element, previous },
         }));
     }

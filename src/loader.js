@@ -1,6 +1,6 @@
 import Component from './component.js';
 import { createFunction } from './evaluator.js';
-import { callDOMMethod, getDOMProperty, isComponent } from './helpers.js';
+import { callDomMethod, getDomProperty, isComponent } from './helpers.js';
 import { setShadowAssets } from './shadow-assets.js';
 
 const loadedScripts = new Map();
@@ -23,45 +23,45 @@ function define(tagName, html, templateUrl) {
         throw new Error('Element has already been defined');
     }
 
-    const container = callDOMMethod(document, 'createElement', 'div');
+    const container = callDomMethod(document, 'createElement', 'div');
     container.innerHTML = html;
     const componentShadowMode = parseShadowMode(container);
 
-    const elements = callDOMMethod(container, 'querySelectorAll', ':scope > :not(script, link[rel="stylesheet"], style)');
+    const elements = callDomMethod(container, 'querySelectorAll', ':scope > :not(script, link[rel="stylesheet"], style)');
 
     if (elements.length !== 1) {
         throw new Error('Components must render a single element');
     }
 
-    if (callDOMMethod(elements[0], 'matches', 'slot')) {
+    if (callDomMethod(elements[0], 'matches', 'slot')) {
         throw new Error('Components cannot render a root slot element');
     }
 
-    if (callDOMMethod(elements[0], 'matches', 'x-suspense')) {
+    if (callDomMethod(elements[0], 'matches', 'x-suspense')) {
         throw new Error('Components cannot render a root x-suspense element');
     }
 
-    const sourceScripts = callDOMMethod(container, 'querySelectorAll', ':scope > script[src]');
-    const connectedScripts = callDOMMethod(container, 'querySelectorAll', ':scope > script[connected]:not([src])');
-    const initializedScripts = callDOMMethod(container, 'querySelectorAll', ':scope > script:not([connected], [src])');
-    const stylesheets = callDOMMethod(container, 'querySelectorAll', ':scope > link[rel="stylesheet"]');
-    const styleBlocks = callDOMMethod(container, 'querySelectorAll', ':scope > style');
+    const sourceScripts = callDomMethod(container, 'querySelectorAll', ':scope > script[src]');
+    const connectedScripts = callDomMethod(container, 'querySelectorAll', ':scope > script[connected]:not([src])');
+    const initializedScripts = callDomMethod(container, 'querySelectorAll', ':scope > script:not([connected], [src])');
+    const stylesheets = callDomMethod(container, 'querySelectorAll', ':scope > link[rel="stylesheet"]');
+    const styleBlocks = callDomMethod(container, 'querySelectorAll', ':scope > style');
 
     // load scripts
     const promises = [];
 
     for (const sourceScript of sourceScripts) {
-        const source = callDOMMethod(sourceScript, 'getAttribute', 'src')?.trim();
+        const source = callDomMethod(sourceScript, 'getAttribute', 'src')?.trim();
 
         if (!source) {
             continue;
         }
 
         const src = new URL(source, templateUrl).href;
-        const script = callDOMMethod(document, 'createElement', 'script');
+        const script = callDomMethod(document, 'createElement', 'script');
 
-        callDOMMethod(script, 'setAttribute', 'src', src);
-        callDOMMethod(script, 'setAttribute', 'type', 'text/javascript');
+        callDomMethod(script, 'setAttribute', 'src', src);
+        callDomMethod(script, 'setAttribute', 'type', 'text/javascript');
         script.async = false;
 
         promises.push(loadResource(script));
@@ -69,14 +69,14 @@ function define(tagName, html, templateUrl) {
 
     // load stylesheets/style blocks
     for (const stylesheet of stylesheets) {
-        const source = callDOMMethod(stylesheet, 'getAttribute', 'href')?.trim();
+        const source = callDomMethod(stylesheet, 'getAttribute', 'href')?.trim();
 
         if (!source) {
             continue;
         }
 
         const href = new URL(source, templateUrl).href;
-        callDOMMethod(stylesheet, 'setAttribute', 'href', href);
+        callDomMethod(stylesheet, 'setAttribute', 'href', href);
 
         if (componentShadowMode) {
             continue;
@@ -87,7 +87,7 @@ function define(tagName, html, templateUrl) {
 
     if (!componentShadowMode) {
         for (const styleBlock of styleBlocks) {
-            callDOMMethod(getDOMProperty(document, 'head'), 'appendChild', styleBlock);
+            callDomMethod(getDomProperty(document, 'head'), 'appendChild', styleBlock);
         }
     }
 
@@ -102,7 +102,7 @@ function define(tagName, html, templateUrl) {
                     createFunction(
                         tagName,
                         ['script', `initialized-${index}`],
-                        getDOMProperty(script, 'innerText'),
+                        getDomProperty(script, 'innerText'),
                     ).call(this);
                 }
             }
@@ -114,13 +114,13 @@ function define(tagName, html, templateUrl) {
                     createFunction(
                         tagName,
                         ['script', `connected-${index}`],
-                        getDOMProperty(script, 'innerText'),
+                        getDomProperty(script, 'innerText'),
                     ).call(this);
                 }
             }
 
             render() {
-                return callDOMMethod(elements[0], 'cloneNode', true);
+                return callDomMethod(elements[0], 'cloneNode', true);
             }
         };
 
@@ -139,9 +139,9 @@ function define(tagName, html, templateUrl) {
  * @returns {Promise<void>} A promise that resolves once the resource has loaded.
  */
 function loadResource(element) {
-    const isScript = getDOMProperty(element, 'localName') === 'script';
+    const isScript = getDomProperty(element, 'localName') === 'script';
     const cache = isScript ? loadedScripts : loadedStylesheets;
-    const url = isScript ? getDOMProperty(element, 'src') : getDOMProperty(element, 'href');
+    const url = isScript ? getDomProperty(element, 'src') : getDomProperty(element, 'href');
 
     if (cache.has(url)) {
         return cache.get(url);
@@ -150,14 +150,14 @@ function loadResource(element) {
     const promise = new Promise((resolve, reject) => {
         element.onload = () => resolve();
         element.onerror = () => {
-            callDOMMethod(element, 'remove');
+            callDomMethod(element, 'remove');
             cache.delete(url);
             reject(new Error(`Failed to load ${isScript ? 'script' : 'stylesheet'} "${url}"`));
         };
     });
 
     cache.set(url, promise);
-    callDOMMethod(getDOMProperty(document, 'head'), 'appendChild', element);
+    callDomMethod(getDomProperty(document, 'head'), 'appendChild', element);
 
     return promise;
 }
@@ -168,19 +168,19 @@ function loadResource(element) {
  * @returns {'open'|'closed'|null} The parsed shadow mode, or `null` if none was declared.
  */
 function parseShadowMode(container) {
-    for (const node of [...getDOMProperty(container, 'childNodes')]) {
-        if (getDOMProperty(node, 'nodeType') !== Node.COMMENT_NODE) {
+    for (const node of [...getDomProperty(container, 'childNodes')]) {
+        if (getDomProperty(node, 'nodeType') !== Node.COMMENT_NODE) {
             continue;
         }
 
-        const value = getDOMProperty(node, 'nodeValue')?.trim().toLowerCase();
+        const value = getDomProperty(node, 'nodeValue')?.trim().toLowerCase();
         if (value === 'shadow' || value === 'shadow:open') {
-            callDOMMethod(node, 'remove');
+            callDomMethod(node, 'remove');
             return 'open';
         }
 
         if (value === 'shadow:closed') {
-            callDOMMethod(node, 'remove');
+            callDomMethod(node, 'remove');
             return 'closed';
         }
     }
@@ -201,11 +201,11 @@ export function load(nodes, { baseUrl = null, extension = null } = {}) {
     }
 
     for (const node of nodes) {
-        if (getDOMProperty(node, 'nodeType') !== Node.ELEMENT_NODE) {
+        if (getDomProperty(node, 'nodeType') !== Node.ELEMENT_NODE) {
             continue;
         }
 
-        const tagName = getDOMProperty(node, 'localName');
+        const tagName = getDomProperty(node, 'localName');
 
         if (!isComponent(tagName) || customElements.get(tagName)) {
             continue;
@@ -237,18 +237,18 @@ export function load(nodes, { baseUrl = null, extension = null } = {}) {
  * @param {Document|Element} [root=document] The root whose resources should be registered.
  */
 export function registerLoadedResources(root = document) {
-    for (const script of callDOMMethod(root, 'querySelectorAll', 'script[src]')) {
-        const src = getDOMProperty(script, 'src');
-        if (!callDOMMethod(script, 'getAttribute', 'src')?.trim() || loadedScripts.has(src)) {
+    for (const script of callDomMethod(root, 'querySelectorAll', 'script[src]')) {
+        const src = getDomProperty(script, 'src');
+        if (!callDomMethod(script, 'getAttribute', 'src')?.trim() || loadedScripts.has(src)) {
             continue;
         }
 
         loadedScripts.set(src, Promise.resolve());
     }
 
-    for (const stylesheet of callDOMMethod(root, 'querySelectorAll', 'link[rel="stylesheet"]')) {
-        const href = getDOMProperty(stylesheet, 'href');
-        if (!callDOMMethod(stylesheet, 'getAttribute', 'href')?.trim() || loadedStylesheets.has(href)) {
+    for (const stylesheet of callDomMethod(root, 'querySelectorAll', 'link[rel="stylesheet"]')) {
+        const href = getDomProperty(stylesheet, 'href');
+        if (!callDomMethod(stylesheet, 'getAttribute', 'href')?.trim() || loadedStylesheets.has(href)) {
             continue;
         }
 

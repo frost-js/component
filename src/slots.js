@@ -3,9 +3,9 @@
 import { useState } from '@fr0st/state';
 import { bind } from './bind.js';
 import { parseBlocks, processConditionals, processLoops } from './blocks.js';
-import DOMRegion from './dom-region.js';
+import DomRegion from './dom-region.js';
 import EffectScope from './effect-scope.js';
-import { callDOMMethod, getDOMProperty } from './helpers.js';
+import { callDomMethod, getDomProperty } from './helpers.js';
 
 /**
  * @typedef {object} SlotDefinition
@@ -21,30 +21,30 @@ import { callDOMMethod, getDOMProperty } from './helpers.js';
  * @returns {Record<string, SlotDefinition>} The slot map keyed by slot name.
  */
 export function parseSlots(element) {
-    const slotMarkers = [...callDOMMethod(element, 'querySelectorAll', 'slot')]
+    const slotMarkers = [...callDomMethod(element, 'querySelectorAll', 'slot')]
         .map((slot) => {
-            const name = callDOMMethod(slot, 'getAttribute', 'name') || '';
+            const name = callDomMethod(slot, 'getAttribute', 'name') || '';
 
-            const start = callDOMMethod(document, 'createComment', `slot[${name}]`);
-            const end = callDOMMethod(document, 'createComment', `/slot[${name}]`);
+            const start = callDomMethod(document, 'createComment', `slot[${name}]`);
+            const end = callDomMethod(document, 'createComment', `/slot[${name}]`);
 
-            const fallback = callDOMMethod(slot, 'hasChildNodes') ? createFallback(start, end) : null;
+            const fallback = callDomMethod(slot, 'hasChildNodes') ? createFallback(start, end) : null;
             start.fallback = fallback;
 
             const assign = (node) => {
-                if (!getDOMProperty(end, 'parentNode')) {
+                if (!getDomProperty(end, 'parentNode')) {
                     return;
                 }
 
-                callDOMMethod(end, 'before', node);
+                callDomMethod(end, 'before', node);
                 fallback?.update();
             };
 
             const assigned = () => {
                 let current = start;
                 const nodes = [];
-                while (current = getDOMProperty(current, 'nextSibling')) {
-                    if (callDOMMethod(current, 'isSameNode', end)) {
+                while (current = getDomProperty(current, 'nextSibling')) {
+                    if (callDomMethod(current, 'isSameNode', end)) {
                         break;
                     }
 
@@ -56,19 +56,19 @@ export function parseSlots(element) {
                 return nodes;
             };
 
-            const parent = getDOMProperty(slot, 'parentNode');
-            callDOMMethod(parent, 'insertBefore', start, slot);
+            const parent = getDomProperty(slot, 'parentNode');
+            callDomMethod(parent, 'insertBefore', start, slot);
             let child;
-            while (child = getDOMProperty(slot, 'firstChild')) {
-                callDOMMethod(parent, 'insertBefore', child, slot);
+            while (child = getDomProperty(slot, 'firstChild')) {
+                callDomMethod(parent, 'insertBefore', child, slot);
             }
 
             if (fallback) {
-                callDOMMethod(parent, 'insertBefore', fallback.end, slot);
+                callDomMethod(parent, 'insertBefore', fallback.end, slot);
             }
 
-            callDOMMethod(parent, 'insertBefore', end, slot);
-            callDOMMethod(slot, 'remove');
+            callDomMethod(parent, 'insertBefore', end, slot);
+            callDomMethod(slot, 'remove');
 
             return [name, { start, end, assign, assigned }];
         });
@@ -83,16 +83,16 @@ export function parseSlots(element) {
  * @returns {object} The fallback boundary and its binding and update callbacks.
  */
 function createFallback(start, end) {
-    const fallbackEnd = callDOMMethod(document, 'createComment', '/fallback');
-    const region = new DOMRegion(start, fallbackEnd);
+    const fallbackEnd = callDomMethod(document, 'createComment', '/fallback');
+    const region = new DomRegion(start, fallbackEnd);
     const active = useState(true);
     let initialized = false;
     let observer;
 
     const hasContent = () => {
         let current = fallbackEnd;
-        while ((current = getDOMProperty(current, 'nextSibling')) && current !== end) {
-            const nodeType = getDOMProperty(current, 'nodeType');
+        while ((current = getDomProperty(current, 'nextSibling')) && current !== end) {
+            const nodeType = getDomProperty(current, 'nodeType');
             if (nodeType === Node.ELEMENT_NODE || nodeType === Node.TEXT_NODE) {
                 return true;
             }
@@ -115,7 +115,7 @@ function createFallback(start, end) {
         }
 
         // Blocks insert content directly between their assigned comment markers.
-        const parent = getDOMProperty(end, 'parentNode');
+        const parent = getDomProperty(end, 'parentNode');
         if (parent) {
             observer ??= new MutationObserver(update);
             observer.observe(parent, { childList: true });
@@ -157,10 +157,10 @@ function createFallback(start, end) {
  * @param {Component} component The component whose children are slotted.
  */
 export function processSlots(component) {
-    for (const element of [...getDOMProperty(component, 'childNodes')]) {
+    for (const element of [...getDomProperty(component, 'childNodes')]) {
         // Block comments carry the same slot name as their content.
-        const name = getDOMProperty(element, 'nodeType') === Node.ELEMENT_NODE ?
-            callDOMMethod(element, 'getAttribute', 'slot') || '' :
+        const name = getDomProperty(element, 'nodeType') === Node.ELEMENT_NODE ?
+            callDomMethod(element, 'getAttribute', 'slot') || '' :
             element.slot || '';
 
         const slot = component.getSlot(name);

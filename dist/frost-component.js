@@ -465,7 +465,7 @@
 	* @param {...*} args The arguments to pass.
 	* @returns {*} The method's return value.
 	*/
-	var callDOMMethod = (node, method, ...args) => Reflect.apply(getDOMProperty(node, method), node, args);
+	var callDomMethod = (node, method, ...args) => Reflect.apply(getDomProperty(node, method), node, args);
 	/**
 	* Finds child components and the DOM subtrees that can change their membership.
 	* @param {Component} component The root component.
@@ -478,12 +478,12 @@
 		if (component.renderRoot instanceof ShadowRoot) targets.add(component);
 		const visit = (element) => {
 			if (element[componentSymbol] && element[componentSymbol] !== component) children.push(element[componentSymbol]);
-			else if (isComponent(getDOMProperty(element, "localName"))) children.push(element);
-			else if (element instanceof HTMLSlotElement) for (const child of callDOMMethod(element, "assignedElements", { flatten: true })) {
+			else if (isComponent(getDomProperty(element, "localName"))) children.push(element);
+			else if (element instanceof HTMLSlotElement) for (const child of callDomMethod(element, "assignedElements", { flatten: true })) {
 				targets.add(child);
 				visit(child);
 			}
-			else for (const child of getDOMProperty(element, "children")) visit(child);
+			else for (const child of getDomProperty(element, "children")) visit(child);
 		};
 		visit(element);
 		return {
@@ -497,7 +497,7 @@
 	* @returns {Component[]} The components represented by the element, from inner to outer.
 	*/
 	function findComponentChain(element) {
-		let component = isComponent(getDOMProperty(element, "localName")) && element.initialized && element.renderRoot instanceof ShadowRoot ? element : element[componentSymbol];
+		let component = isComponent(getDomProperty(element, "localName")) && element.initialized && element.renderRoot instanceof ShadowRoot ? element : element[componentSymbol];
 		if (component?.element !== element) return [];
 		const owners = [];
 		while (component) {
@@ -518,17 +518,17 @@
 			return parentComponent;
 		}
 		const baseNode = component.initialized ? component.element : component;
-		let parent = getDOMProperty(baseNode, "parentNode");
+		let parent = getDomProperty(baseNode, "parentNode");
 		while (parent) {
 			if (parent[componentSymbol]) return parent[componentSymbol];
-			const nodeType = getDOMProperty(parent, "nodeType");
-			const host = nodeType === Node.DOCUMENT_FRAGMENT_NODE ? getDOMProperty(parent, "host") : null;
+			const nodeType = getDomProperty(parent, "nodeType");
+			const host = nodeType === Node.DOCUMENT_FRAGMENT_NODE ? getDomProperty(parent, "host") : null;
 			if (host) {
 				parent = host;
 				continue;
 			}
-			if (nodeType === Node.ELEMENT_NODE && isComponent(getDOMProperty(parent, "localName"))) return parent;
-			parent = getDOMProperty(parent, "parentNode");
+			if (nodeType === Node.ELEMENT_NODE && isComponent(getDomProperty(parent, "localName"))) return parent;
+			parent = getDomProperty(parent, "parentNode");
 		}
 		return null;
 	}
@@ -555,7 +555,7 @@
 	* @returns {Element[]} The flattened element list.
 	*/
 	function flattenElements(nodes) {
-		return [...nodes].flatMap((node) => getDOMProperty(node, "nodeType") === Node.ELEMENT_NODE ? [node, ...callDOMMethod(node, "querySelectorAll", "*")] : []);
+		return [...nodes].flatMap((node) => getDomProperty(node, "nodeType") === Node.ELEMENT_NODE ? [node, ...callDomMethod(node, "querySelectorAll", "*")] : []);
 	}
 	/**
 	* Reads a DOM prototype property without named-property collisions, or an ordinary property for non-DOM values.
@@ -563,7 +563,7 @@
 	* @param {string|symbol} property The property to read.
 	* @returns {*} The property value.
 	*/
-	var getDOMProperty = (node, property) => {
+	var getDomProperty = (node, property) => {
 		const prototype = Object.getPrototypeOf(node);
 		return prototype && "nodeType" in prototype ? Reflect.get(prototype, property, node) : node[property];
 	};
@@ -616,12 +616,12 @@
 				pendingChildren = pendingChildren.filter((child) => {
 					if (child.loaded) return false;
 					if (children.includes(child)) return true;
-					callDOMMethod(child, "removeEventListener", "loaded", check);
+					callDomMethod(child, "removeEventListener", "loaded", check);
 					return false;
 				});
 				for (const child of children) if (!child.loaded && !pendingChildren.includes(child)) {
 					pendingChildren.push(child);
-					callDOMMethod(child, "addEventListener", "loaded", check, { once: true });
+					callDomMethod(child, "addEventListener", "loaded", check, { once: true });
 				}
 				observer.disconnect();
 				if (pendingChildren.length) {
@@ -631,12 +631,12 @@
 					});
 					return;
 				}
-				callDOMMethod(element, "removeEventListener", "slotchange", check);
+				callDomMethod(element, "removeEventListener", "slotchange", check);
 				resolve();
 			};
 			const observer = new MutationObserver(check);
-			callDOMMethod(element, "addEventListener", "slotchange", check);
-			for (const child of pendingChildren) callDOMMethod(child, "addEventListener", "loaded", check, { once: true });
+			callDomMethod(element, "addEventListener", "slotchange", check);
+			for (const child of pendingChildren) callDomMethod(child, "addEventListener", "loaded", check, { once: true });
 			check();
 		});
 	}
@@ -645,7 +645,7 @@
 /**
 	* Keeps a group of DOM nodes between stable comment markers.
 	*/
-	var DOMRegion = class {
+	var DomRegion = class {
 		#fragment;
 		/**
 		* Creates a region without moving its content.
@@ -660,17 +660,28 @@
 		* Detaches the content while leaving the markers in place.
 		*/
 		hide() {
-			this.#fragment ??= callDOMMethod(document, "createDocumentFragment");
+			this.#fragment ??= callDomMethod(document, "createDocumentFragment");
 			let node;
-			while ((node = getDOMProperty(this.start, "nextSibling")) !== this.end) callDOMMethod(this.#fragment, "appendChild", node);
+			while ((node = getDomProperty(this.start, "nextSibling")) !== this.end) callDomMethod(this.#fragment, "appendChild", node);
 		}
 		/**
 		* Moves the whole region, including its markers, before a sibling.
 		* @param {Node} node The node to insert before.
 		*/
 		moveBefore(node) {
-			if (node === this.start || getDOMProperty(this.end, "nextSibling") === node) return;
-			callDOMMethod(node, "before", this.#getRange().extractContents());
+			if (node === this.start || getDomProperty(this.end, "nextSibling") === node) return;
+			const parent = getDomProperty(node, "parentNode");
+			if (getDomProperty(this.start, "parentNode") !== parent || typeof getDomProperty(parent, "moveBefore") !== "function") {
+				callDomMethod(node, "before", this.#getRange().extractContents());
+				return;
+			}
+			let current = this.start;
+			while (current !== this.end) {
+				const next = getDomProperty(current, "nextSibling");
+				callDomMethod(parent, "moveBefore", current, node);
+				current = next;
+			}
+			callDomMethod(parent, "moveBefore", this.end, node);
 		}
 		/**
 		* Removes the whole region, including its markers.
@@ -682,14 +693,14 @@
 		* Restores hidden content without moving content that is already shown.
 		*/
 		show() {
-			if (this.#fragment && callDOMMethod(this.#fragment, "hasChildNodes")) callDOMMethod(this.end, "before", this.#fragment);
+			if (this.#fragment && callDomMethod(this.#fragment, "hasChildNodes")) callDomMethod(this.end, "before", this.#fragment);
 		}
 		/**
 		* Gets a range covering the current content and both markers.
 		* @returns {Range} The region's current DOM range.
 		*/
 		#getRange() {
-			const range = callDOMMethod(document, "createRange");
+			const range = callDomMethod(document, "createRange");
 			range.setStartBefore(this.start);
 			range.setEndAfter(this.end);
 			return range;
@@ -825,7 +836,7 @@
 	function createFunction(component, path, body, parameters = []) {
 		const source = JSON.stringify([...parameters, body]);
 		const sourcePath = [
-			typeof component === "string" ? component : getDOMProperty(component, "localName"),
+			typeof component === "string" ? component : getDomProperty(component, "localName"),
 			...path,
 			`${hashSource(source)}.js`
 		].map(encodeURIComponent).join("/");
@@ -888,9 +899,9 @@
 	* @param {Component} component The component to populate with state.
 	*/
 	function parseState(component) {
-		for (const attr of [...getDOMProperty(component, "attributes")]) {
-			const name = getDOMProperty(attr, "name");
-			const attributeValue = getDOMProperty(attr, "value");
+		for (const attr of [...getDomProperty(component, "attributes")]) {
+			const name = getDomProperty(attr, "name");
+			const attributeValue = getDomProperty(attr, "value");
 			if (name === "slot" || name.startsWith("x:")) continue;
 			let value;
 			try {
@@ -900,7 +911,7 @@
 			}
 			if (name === "state" && isPlainObject(value)) component.state.set(value);
 			else component.state[name] = value;
-			callDOMMethod(component, "removeAttribute", name);
+			callDomMethod(component, "removeAttribute", name);
 		}
 		const initialState = consumeInitialState(component);
 		if (initialState) component.state.set(initialState);
@@ -912,7 +923,7 @@
 	* @typedef {object} ConditionalCase
 	* @property {string} condition The condition expression for the case.
 	* @property {Element} element The template element for the case.
-	* @property {DOMRegion} region The case's DOM boundaries and retained content.
+	* @property {DomRegion} region The case's DOM boundaries and retained content.
 	*/
 	/**
 	* @typedef {object} LoopBlock
@@ -930,16 +941,16 @@
 	* @returns {[ConditionalCase[][], LoopBlock[]]} The collected conditionals and loops.
 	*/
 	function parseBlocks(element, conditionals = [], loops = []) {
-		const end = getDOMProperty(element, "nodeType") === Node.COMMENT_NODE ? element.fallback.end : null;
-		const walker = callDOMMethod(document, "createTreeWalker", end ? getDOMProperty(element, "parentNode") : element, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT, { acceptNode(node) {
-			if (getDOMProperty(node, "nodeType") === Node.COMMENT_NODE) return node === end || node.fallback ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
-			if (callDOMMethod(node, "hasAttribute", "x:else") || callDOMMethod(node, "hasAttribute", "x:else-if")) return NodeFilter.FILTER_REJECT;
-			return callDOMMethod(node, "hasAttribute", "x:if") || callDOMMethod(node, "hasAttribute", "x:each") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+		const end = getDomProperty(element, "nodeType") === Node.COMMENT_NODE ? element.fallback.end : null;
+		const walker = callDomMethod(document, "createTreeWalker", end ? getDomProperty(element, "parentNode") : element, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT, { acceptNode(node) {
+			if (getDomProperty(node, "nodeType") === Node.COMMENT_NODE) return node === end || node.fallback ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+			if (callDomMethod(node, "hasAttribute", "x:else") || callDomMethod(node, "hasAttribute", "x:else-if")) return NodeFilter.FILTER_REJECT;
+			return callDomMethod(node, "hasAttribute", "x:if") || callDomMethod(node, "hasAttribute", "x:each") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
 		} });
 		const nodes = [];
 		walker.currentNode = element;
 		let node = walker.nextNode();
-		while (node && node !== end) if (getDOMProperty(node, "nodeType") === Node.COMMENT_NODE) {
+		while (node && node !== end) if (getDomProperty(node, "nodeType") === Node.COMMENT_NODE) {
 			walker.currentNode = node.fallback.end;
 			node = walker.nextNode();
 		} else {
@@ -947,8 +958,8 @@
 			node = skipSubtree(walker);
 		}
 		for (const node of nodes) {
-			const hasConditional = callDOMMethod(node, "hasAttribute", "x:if");
-			const hasLoop = callDOMMethod(node, "hasAttribute", "x:each");
+			const hasConditional = callDomMethod(node, "hasAttribute", "x:if");
+			const hasLoop = callDomMethod(node, "hasAttribute", "x:each");
 			if (hasConditional && hasLoop) throw new Error("Conditional elements cannot be looped");
 			if (hasConditional) conditionals.push(parseConditional(node));
 			else if (hasLoop) loops.push(parseLoop(node));
@@ -961,12 +972,12 @@
 	* @returns {ConditionalCase[]} The conditional cases for the element.
 	*/
 	function parseConditional(element) {
-		const condition = callDOMMethod(element, "getAttribute", "x:if");
-		callDOMMethod(element, "removeAttribute", "x:if");
-		const start = callDOMMethod(document, "createComment", `if[${condition}]`);
-		const end = callDOMMethod(document, "createComment", `/if[${condition}]`);
-		callDOMMethod(element, "before", start);
-		callDOMMethod(element, "after", end);
+		const condition = callDomMethod(element, "getAttribute", "x:if");
+		callDomMethod(element, "removeAttribute", "x:if");
+		const start = callDomMethod(document, "createComment", `if[${condition}]`);
+		const end = callDomMethod(document, "createComment", `/if[${condition}]`);
+		callDomMethod(element, "before", start);
+		callDomMethod(element, "after", end);
 		const cases = [];
 		cases.push({
 			condition,
@@ -975,14 +986,14 @@
 			end
 		});
 		let next = element;
-		while (next = getDOMProperty(next, "nextElementSibling")) {
-			if (callDOMMethod(next, "hasAttribute", "x:else-if")) {
-				const condition = callDOMMethod(next, "getAttribute", "x:else-if");
-				callDOMMethod(next, "removeAttribute", "x:else-if");
-				const start = callDOMMethod(document, "createComment", `else-if[${condition}]`);
-				const end = callDOMMethod(document, "createComment", `/else-if[${condition}]`);
-				callDOMMethod(next, "before", start);
-				callDOMMethod(next, "after", end);
+		while (next = getDomProperty(next, "nextElementSibling")) {
+			if (callDomMethod(next, "hasAttribute", "x:else-if")) {
+				const condition = callDomMethod(next, "getAttribute", "x:else-if");
+				callDomMethod(next, "removeAttribute", "x:else-if");
+				const start = callDomMethod(document, "createComment", `else-if[${condition}]`);
+				const end = callDomMethod(document, "createComment", `/else-if[${condition}]`);
+				callDomMethod(next, "before", start);
+				callDomMethod(next, "after", end);
 				cases.push({
 					condition,
 					element: next,
@@ -991,12 +1002,12 @@
 				});
 				continue;
 			}
-			if (callDOMMethod(next, "hasAttribute", "x:else")) {
-				callDOMMethod(next, "removeAttribute", "x:else");
-				const start = callDOMMethod(document, "createComment", `else`);
-				const end = callDOMMethod(document, "createComment", `/else`);
-				callDOMMethod(next, "before", start);
-				callDOMMethod(next, "after", end);
+			if (callDomMethod(next, "hasAttribute", "x:else")) {
+				callDomMethod(next, "removeAttribute", "x:else");
+				const start = callDomMethod(document, "createComment", `else`);
+				const end = callDomMethod(document, "createComment", `/else`);
+				callDomMethod(next, "before", start);
+				callDomMethod(next, "after", end);
 				cases.push({
 					condition: "{true}",
 					element: next,
@@ -1007,9 +1018,9 @@
 			break;
 		}
 		return cases.map(({ condition, element, start, end }) => {
-			start.slot = callDOMMethod(element, "getAttribute", "slot") || "";
+			start.slot = callDomMethod(element, "getAttribute", "slot") || "";
 			end.slot = start.slot;
-			const region = new DOMRegion(start, end);
+			const region = new DomRegion(start, end);
 			region.hide();
 			return {
 				condition,
@@ -1024,19 +1035,19 @@
 	* @returns {LoopBlock} The parsed loop metadata.
 	*/
 	function parseLoop(element) {
-		if (!isComponent(getDOMProperty(element, "localName"))) throw new Error("Loop elements must be components");
-		const iterable = callDOMMethod(element, "getAttribute", "x:each") || "items";
-		const identifier = callDOMMethod(element, "getAttribute", "x:id") || "id";
-		callDOMMethod(element, "removeAttribute", "x:each");
-		callDOMMethod(element, "removeAttribute", "x:id");
-		const start = callDOMMethod(document, "createComment", `each[${iterable}]`);
-		const end = callDOMMethod(document, "createComment", `/each[${iterable}]`);
-		start.slot = callDOMMethod(element, "getAttribute", "slot") || "";
+		if (!isComponent(getDomProperty(element, "localName"))) throw new Error("Loop elements must be components");
+		const iterable = callDomMethod(element, "getAttribute", "x:each") || "items";
+		const identifier = callDomMethod(element, "getAttribute", "x:id") || "id";
+		callDomMethod(element, "removeAttribute", "x:each");
+		callDomMethod(element, "removeAttribute", "x:id");
+		const start = callDomMethod(document, "createComment", `each[${iterable}]`);
+		const end = callDomMethod(document, "createComment", `/each[${iterable}]`);
+		start.slot = callDomMethod(element, "getAttribute", "slot") || "";
 		end.slot = start.slot;
-		const parent = getDOMProperty(element, "parentNode");
-		callDOMMethod(parent, "insertBefore", start, element);
-		callDOMMethod(parent, "insertBefore", end, element);
-		callDOMMethod(element, "remove");
+		const parent = getDomProperty(element, "parentNode");
+		callDomMethod(parent, "insertBefore", start, element);
+		callDomMethod(parent, "insertBefore", end, element);
+		callDomMethod(element, "remove");
 		return {
 			iterable,
 			identifier,
@@ -1104,7 +1115,7 @@
 						if (loopComponent.initialized) loopComponent.state.set(state);
 						else setInitialState(loopComponent, state);
 					} else {
-						const loopComponent = callDOMMethod(element, "cloneNode", true);
+						const loopComponent = callDomMethod(element, "cloneNode", true);
 						setInitialState(loopComponent, item);
 						const [nestedConditionals, nestedLoops] = parseBlocks(loopComponent);
 						const dispose = EffectScope.collect(component, () => {
@@ -1112,18 +1123,18 @@
 							processConditionals(component, nestedConditionals);
 							processLoops(component, nestedLoops);
 						});
-						const region = new DOMRegion(callDOMMethod(document, "createComment", "item"), callDOMMethod(document, "createComment", "/item"));
+						const region = new DomRegion(callDomMethod(document, "createComment", "item"), callDomMethod(document, "createComment", "/item"));
 						region.start.slot = start.slot;
 						region.end.slot = end.slot;
-						const fragment = callDOMMethod(document, "createDocumentFragment");
-						callDOMMethod(fragment, "append", region.start, loopComponent, region.end);
+						const fragment = callDomMethod(document, "createDocumentFragment");
+						callDomMethod(fragment, "append", region.start, loopComponent, region.end);
 						record = {
 							component: loopComponent,
 							dispose,
 							region
 						};
 					}
-					record.region.moveBefore(getDOMProperty(previousNode, "nextSibling"));
+					record.region.moveBefore(getDomProperty(previousNode, "nextSibling"));
 					previousNode = record.region.end;
 					record.stateKeys = Object.keys(item);
 					loopRecords.set(id, record);
@@ -1197,12 +1208,12 @@
 	*/
 	function bind(component, element) {
 		if (element[componentSymbol] && element[componentSymbol] !== component) return;
-		const end = getDOMProperty(element, "nodeType") === Node.COMMENT_NODE ? element.fallback.end : null;
-		const walker = callDOMMethod(document, "createTreeWalker", end ? getDOMProperty(element, "parentNode") : element, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT);
+		const end = getDomProperty(element, "nodeType") === Node.COMMENT_NODE ? element.fallback.end : null;
+		const walker = callDomMethod(document, "createTreeWalker", end ? getDomProperty(element, "parentNode") : element, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT);
 		const bindElement = (node) => {
-			for (const attribute of [...getDOMProperty(node, "attributes")]) {
-				const name = getDOMProperty(attribute, "name");
-				const value = getDOMProperty(attribute, "value");
+			for (const attribute of [...getDomProperty(node, "attributes")]) {
+				const name = getDomProperty(attribute, "name");
+				const value = getDomProperty(attribute, "value");
 				if (name.startsWith(".")) bindProperty(component, node, name, value);
 				else if (name.startsWith(":")) bindAttribute(component, node, name, value);
 				else if (name.startsWith("@")) bindEvent(component, node, name, value);
@@ -1212,7 +1223,7 @@
 		walker.currentNode = element;
 		let node = end ? walker.nextNode() : element;
 		while (node && node !== end) {
-			if (getDOMProperty(node, "nodeType") === Node.ELEMENT_NODE) {
+			if (getDomProperty(node, "nodeType") === Node.ELEMENT_NODE) {
 				if (node[componentSymbol] && node[componentSymbol] !== component) {
 					node = skipSubtree(walker);
 					continue;
@@ -1222,7 +1233,7 @@
 					component,
 					scope: EffectScope.get(component)
 				});
-			} else if (getDOMProperty(node, "nodeType") === Node.TEXT_NODE) bindText(component, node);
+			} else if (getDomProperty(node, "nodeType") === Node.TEXT_NODE) bindText(component, node);
 			else if (node.fallback) {
 				node.fallback.bind(component);
 				walker.currentNode = node.fallback.end;
@@ -1241,7 +1252,7 @@
 			component,
 			scope: EffectScope.get(component)
 		};
-		const fragment = callDOMMethod(getDOMProperty(template, "content"), "cloneNode", true);
+		const fragment = callDomMethod(getDomProperty(template, "content"), "cloneNode", true);
 		let dispose = () => {};
 		binding.scope.run(() => {
 			const [conditionals, loops] = parseBlocks(fragment);
@@ -1251,7 +1262,7 @@
 				processLoops(binding.component, loops);
 			});
 		});
-		callDOMMethod(template, "replaceWith", fragment);
+		callDomMethod(template, "replaceWith", fragment);
 		return dispose;
 	}
 	/**
@@ -1262,11 +1273,11 @@
 	* @param {string} value The attribute expression string.
 	*/
 	function bindAttribute(component, element, name, value) {
-		callDOMMethod(element, "removeAttribute", name);
+		callDomMethod(element, "removeAttribute", name);
 		if (!value) return;
 		const attribute = name.slice(1);
 		const callback = evaluator(component, value, ["attribute", attribute]);
-		if (isComponent(getDOMProperty(element, "localName"))) {
+		if (isComponent(getDomProperty(element, "localName"))) {
 			component.effect(() => {
 				const result = callback();
 				if (element.initialized) {
@@ -1282,7 +1293,7 @@
 			case "class":
 				component.effect(() => {
 					const result = callback();
-					const classList = getDOMProperty(element, "classList");
+					const classList = getDomProperty(element, "classList");
 					if (previous) classList.remove(...previous);
 					if (isEmpty(result)) {
 						previous = null;
@@ -1299,7 +1310,7 @@
 			case "style":
 				component.effect(() => {
 					const result = callback();
-					const style = getDOMProperty(element, "style");
+					const style = getDomProperty(element, "style");
 					if (previous?.type === "string") style.cssText = "";
 					else if (previous?.type === "object") for (const key of previous.keys) if (key.startsWith("--") || key.includes("-")) style.removeProperty(key);
 					else style[key] = "";
@@ -1321,9 +1332,9 @@
 				break;
 			default: component.effect(() => {
 				const result = callback();
-				if (typeof result === "boolean" && booleanAttributes.has(attribute)) callDOMMethod(element, "toggleAttribute", attribute, result);
-				else if (isEmpty(result)) callDOMMethod(element, "removeAttribute", attribute);
-				else callDOMMethod(element, "setAttribute", attribute, result);
+				if (typeof result === "boolean" && booleanAttributes.has(attribute)) callDomMethod(element, "toggleAttribute", attribute, result);
+				else if (isEmpty(result)) callDomMethod(element, "removeAttribute", attribute);
+				else callDomMethod(element, "setAttribute", attribute, result);
 			});
 		}
 	}
@@ -1335,7 +1346,7 @@
 	* @param {string} value The handler attribute value.
 	*/
 	function bindEvent(component, element, name, value) {
-		callDOMMethod(element, "removeAttribute", name);
+		callDomMethod(element, "removeAttribute", name);
 		const params = name.slice(1).split(".");
 		const eventName = params.shift();
 		const handlerValue = value?.trim();
@@ -1367,18 +1378,18 @@
 			capture: params.includes("capture"),
 			passive: params.includes("passive")
 		};
-		const followElement = isComponent(getDOMProperty(element, "localName")) && !componentEvents.has(eventName);
+		const followElement = isComponent(getDomProperty(element, "localName")) && !componentEvents.has(eventName);
 		let target = followElement && element.initialized ? element.element : element;
 		const update = ({ detail }) => {
-			callDOMMethod(target, "removeEventListener", eventName, handler, options);
+			callDomMethod(target, "removeEventListener", eventName, handler, options);
 			target = detail.element;
-			if (!once || !ran) callDOMMethod(target, "addEventListener", eventName, handler, options);
+			if (!once || !ran) callDomMethod(target, "addEventListener", eventName, handler, options);
 		};
-		callDOMMethod(target, "addEventListener", eventName, handler, options);
-		if (followElement) callDOMMethod(element, "addEventListener", "elementchange", update);
+		callDomMethod(target, "addEventListener", eventName, handler, options);
+		if (followElement) callDomMethod(element, "addEventListener", "elementchange", update);
 		EffectScope.get(component).addCleanup(() => {
-			callDOMMethod(target, "removeEventListener", eventName, handler, options);
-			callDOMMethod(element, "removeEventListener", "elementchange", update);
+			callDomMethod(target, "removeEventListener", eventName, handler, options);
+			callDomMethod(element, "removeEventListener", "elementchange", update);
 		});
 	}
 	/**
@@ -1389,54 +1400,54 @@
 	* @param {string} value The state key to bind.
 	*/
 	function bindInput(component, element, name, value) {
-		callDOMMethod(element, "removeAttribute", name);
+		callDomMethod(element, "removeAttribute", name);
 		if (!value) return;
 		let update;
-		if (callDOMMethod(element, "matches", "input[type=\"checkbox\"]")) {
+		if (callDomMethod(element, "matches", "input[type=\"checkbox\"]")) {
 			component.state(value, false);
 			update = () => {
-				if (Array.isArray(component.state[value])) element.checked = component.state[value].includes(getDOMProperty(element, "value"));
+				if (Array.isArray(component.state[value])) element.checked = component.state[value].includes(getDomProperty(element, "value"));
 				else element.checked = Boolean(component.state[value]);
 			};
-			callDOMMethod(element, "addEventListener", "change", () => {
-				const checked = getDOMProperty(element, "checked");
+			callDomMethod(element, "addEventListener", "change", () => {
+				const checked = getDomProperty(element, "checked");
 				if (Array.isArray(component.state[value])) {
-					const inputValue = getDOMProperty(element, "value");
+					const inputValue = getDomProperty(element, "value");
 					if (checked) {
 						if (!component.state[value].includes(inputValue)) component.state[value] = [...component.state[value], inputValue];
 					} else component.state[value] = [...component.state[value].filter((value) => value != inputValue)];
 				} else component.state[value] = checked;
 			});
-		} else if (callDOMMethod(element, "matches", "input[type=\"radio\"]")) {
+		} else if (callDomMethod(element, "matches", "input[type=\"radio\"]")) {
 			update = () => {
-				element.checked = component.state[value] == getDOMProperty(element, "value");
+				element.checked = component.state[value] == getDomProperty(element, "value");
 			};
-			callDOMMethod(element, "addEventListener", "change", () => {
-				const inputValue = getDOMProperty(element, "value");
-				if (getDOMProperty(element, "checked")) component.state[value] = inputValue;
+			callDomMethod(element, "addEventListener", "change", () => {
+				const inputValue = getDomProperty(element, "value");
+				if (getDomProperty(element, "checked")) component.state[value] = inputValue;
 				else if (component.state[value] == inputValue) component.state[value] = void 0;
 			});
-		} else if (callDOMMethod(element, "matches", "input, select, textarea")) {
-			const multiple = callDOMMethod(element, "matches", "select[multiple]");
+		} else if (callDomMethod(element, "matches", "input, select, textarea")) {
+			const multiple = callDomMethod(element, "matches", "select[multiple]");
 			if (multiple) component.state(value, []);
 			update = multiple ? () => {
 				const values = component.state[value];
-				for (const option of getDOMProperty(element, "options")) option.selected = Array.isArray(values) && values.includes(getDOMProperty(option, "value"));
+				for (const option of getDomProperty(element, "options")) option.selected = Array.isArray(values) && values.includes(getDomProperty(option, "value"));
 			} : () => {
 				element.value = isEmpty(component.state[value]) ? "" : component.state[value];
 			};
 			const change = multiple ? () => {
-				component.state[value] = [...getDOMProperty(element, "selectedOptions")].map((option) => getDOMProperty(option, "value"));
+				component.state[value] = [...getDomProperty(element, "selectedOptions")].map((option) => getDomProperty(option, "value"));
 			} : () => {
-				component.state[value] = getDOMProperty(element, "value");
+				component.state[value] = getDomProperty(element, "value");
 			};
-			callDOMMethod(element, "addEventListener", "change", change);
-			if (!multiple) callDOMMethod(element, "addEventListener", "input", change);
+			callDomMethod(element, "addEventListener", "change", change);
+			if (!multiple) callDomMethod(element, "addEventListener", "input", change);
 		}
 		if (!update) return;
 		component.effect(update);
-		if (callDOMMethod(element, "matches", "input[type=\"checkbox\"], input[type=\"radio\"], select")) {
-			const select = getDOMProperty(element, "localName") === "select";
+		if (callDomMethod(element, "matches", "input[type=\"checkbox\"], input[type=\"radio\"], select")) {
+			const select = getDomProperty(element, "localName") === "select";
 			const observer = new MutationObserver(update);
 			observer.observe(element, {
 				attributeFilter: ["value"],
@@ -1455,10 +1466,10 @@
 	* @param {string} value The property expression string.
 	*/
 	function bindProperty(component, element, name, value) {
-		callDOMMethod(element, "removeAttribute", name);
+		callDomMethod(element, "removeAttribute", name);
 		if (!value) return;
 		const property = name.slice(1).replace(/-([a-z])/g, (_, char) => char.toUpperCase());
-		const tagName = getDOMProperty(element, "localName");
+		const tagName = getDomProperty(element, "localName");
 		const setup = () => {
 			const owner = findPropertyOwner(element, property, { includeSelf: false });
 			const customOwner = findPropertyOwner(customElements.get(tagName)?.prototype, property, { stopAt: HTMLElement.prototype });
@@ -1468,11 +1479,11 @@
 				element[property] = callback();
 			});
 		};
-		if (tagName.includes("-") && !callDOMMethod(element, "matches", ":defined")) {
+		if (tagName.includes("-") && !callDomMethod(element, "matches", ":defined")) {
 			const scope = EffectScope.get(component);
 			customElements.whenDefined(tagName).then(() => scope.run(() => {
 				customElements.upgrade(element);
-				if (callDOMMethod(element, "matches", ":defined")) setup();
+				if (callDomMethod(element, "matches", ":defined")) setup();
 			}));
 			return;
 		}
@@ -1485,7 +1496,7 @@
 	*/
 	function bindText(component, node) {
 		if (boundTextNodes.has(node)) return;
-		const raw = getDOMProperty(node, "textContent");
+		const raw = getDomProperty(node, "textContent");
 		if (!raw || !raw.includes("{")) return;
 		const parts = [];
 		let index = 0;
@@ -1573,12 +1584,12 @@
 	* @throws {Error} When duplicate keys are found.
 	*/
 	function parseElements(element) {
-		const elements = [...callDOMMethod(element, "querySelectorAll", "[x\\:key]")];
-		if (callDOMMethod(element, "matches", "[x\\:key]")) elements.unshift(element);
+		const elements = [...callDomMethod(element, "querySelectorAll", "[x\\:key]")];
+		if (callDomMethod(element, "matches", "[x\\:key]")) elements.unshift(element);
 		const result = /* @__PURE__ */ new Map();
 		for (const element of elements) {
-			const key = callDOMMethod(element, "getAttribute", "x:key");
-			callDOMMethod(element, "removeAttribute", "x:key");
+			const key = callDomMethod(element, "getAttribute", "x:key");
+			callDomMethod(element, "removeAttribute", "x:key");
 			if (!key) continue;
 			if (result.has(key)) throw new Error(`Duplicate key element "${key}"`);
 			result.set(key, element);
@@ -1639,33 +1650,33 @@
 	* @returns {Record<string, SlotDefinition>} The slot map keyed by slot name.
 	*/
 	function parseSlots(element) {
-		const slotMarkers = [...callDOMMethod(element, "querySelectorAll", "slot")].map((slot) => {
-			const name = callDOMMethod(slot, "getAttribute", "name") || "";
-			const start = callDOMMethod(document, "createComment", `slot[${name}]`);
-			const end = callDOMMethod(document, "createComment", `/slot[${name}]`);
-			const fallback = callDOMMethod(slot, "hasChildNodes") ? createFallback(start, end) : null;
+		const slotMarkers = [...callDomMethod(element, "querySelectorAll", "slot")].map((slot) => {
+			const name = callDomMethod(slot, "getAttribute", "name") || "";
+			const start = callDomMethod(document, "createComment", `slot[${name}]`);
+			const end = callDomMethod(document, "createComment", `/slot[${name}]`);
+			const fallback = callDomMethod(slot, "hasChildNodes") ? createFallback(start, end) : null;
 			start.fallback = fallback;
 			const assign = (node) => {
-				if (!getDOMProperty(end, "parentNode")) return;
-				callDOMMethod(end, "before", node);
+				if (!getDomProperty(end, "parentNode")) return;
+				callDomMethod(end, "before", node);
 				fallback?.update();
 			};
 			const assigned = () => {
 				let current = start;
 				const nodes = [];
-				while (current = getDOMProperty(current, "nextSibling")) {
-					if (callDOMMethod(current, "isSameNode", end)) break;
+				while (current = getDomProperty(current, "nextSibling")) {
+					if (callDomMethod(current, "isSameNode", end)) break;
 					if (current !== fallback?.end) nodes.push(current);
 				}
 				return nodes;
 			};
-			const parent = getDOMProperty(slot, "parentNode");
-			callDOMMethod(parent, "insertBefore", start, slot);
+			const parent = getDomProperty(slot, "parentNode");
+			callDomMethod(parent, "insertBefore", start, slot);
 			let child;
-			while (child = getDOMProperty(slot, "firstChild")) callDOMMethod(parent, "insertBefore", child, slot);
-			if (fallback) callDOMMethod(parent, "insertBefore", fallback.end, slot);
-			callDOMMethod(parent, "insertBefore", end, slot);
-			callDOMMethod(slot, "remove");
+			while (child = getDomProperty(slot, "firstChild")) callDomMethod(parent, "insertBefore", child, slot);
+			if (fallback) callDomMethod(parent, "insertBefore", fallback.end, slot);
+			callDomMethod(parent, "insertBefore", end, slot);
+			callDomMethod(slot, "remove");
 			return [name, {
 				start,
 				end,
@@ -1682,15 +1693,15 @@
 	* @returns {object} The fallback boundary and its binding and update callbacks.
 	*/
 	function createFallback(start, end) {
-		const fallbackEnd = callDOMMethod(document, "createComment", "/fallback");
-		const region = new DOMRegion(start, fallbackEnd);
+		const fallbackEnd = callDomMethod(document, "createComment", "/fallback");
+		const region = new DomRegion(start, fallbackEnd);
 		const active = useState(true);
 		let initialized = false;
 		let observer;
 		const hasContent = () => {
 			let current = fallbackEnd;
-			while ((current = getDOMProperty(current, "nextSibling")) && current !== end) {
-				const nodeType = getDOMProperty(current, "nodeType");
+			while ((current = getDomProperty(current, "nextSibling")) && current !== end) {
+				const nodeType = getDomProperty(current, "nodeType");
 				if (nodeType === Node.ELEMENT_NODE || nodeType === Node.TEXT_NODE) return true;
 			}
 			return false;
@@ -1701,7 +1712,7 @@
 			active(show);
 			if (show) region.show();
 			else region.hide();
-			const parent = getDOMProperty(end, "parentNode");
+			const parent = getDomProperty(end, "parentNode");
 			if (parent) {
 				observer ??= new MutationObserver(update);
 				observer.observe(parent, { childList: true });
@@ -1734,8 +1745,8 @@
 	* @param {Component} component The component whose children are slotted.
 	*/
 	function processSlots(component) {
-		for (const element of [...getDOMProperty(component, "childNodes")]) {
-			const name = getDOMProperty(element, "nodeType") === Node.ELEMENT_NODE ? callDOMMethod(element, "getAttribute", "slot") || "" : element.slot || "";
+		for (const element of [...getDomProperty(component, "childNodes")]) {
+			const name = getDomProperty(element, "nodeType") === Node.ELEMENT_NODE ? callDomMethod(element, "getAttribute", "slot") || "" : element.slot || "";
 			const slot = component.getSlot(name);
 			if (!slot) continue;
 			slot.assign(element);
@@ -1776,27 +1787,27 @@
 		*/
 		constructor() {
 			super();
-			const tagName = getDOMProperty(this, "localName");
+			const tagName = getDomProperty(this, "localName");
 			if (!isComponent(tagName)) throw new Error("Components must begin with \"x-\"");
-			this.#shadowRoot = this.constructor.shadowMode ? callDOMMethod(this, "attachShadow", { mode: this.constructor.shadowMode }) : null;
+			this.#shadowRoot = this.constructor.shadowMode ? callDomMethod(this, "attachShadow", { mode: this.constructor.shadowMode }) : null;
 			this.#rootElement = this.render();
-			if (callDOMMethod(this.#rootElement, "querySelector", "slot:is([x\\:if], [x\\:else-if], [x\\:else], [x\\:each])")) throw new Error("Slot elements cannot have conditional or loop directives");
+			if (callDomMethod(this.#rootElement, "querySelector", "slot:is([x\\:if], [x\\:else-if], [x\\:else], [x\\:each])")) throw new Error("Slot elements cannot have conditional or loop directives");
 			this.#rootElement[componentSymbol] = this;
-			callDOMMethod(this.#rootElement, "setAttribute", "x:component", tagName);
+			callDomMethod(this.#rootElement, "setAttribute", "x:component", tagName);
 			for (const [key, element] of parseElements(this.#rootElement)) {
 				if (key in this) throw new Error(`Component property "${key}" already exists`);
 				this[key] = element;
 			}
 			this.#slots = this.#shadowRoot ? {} : parseSlots(this.#rootElement);
 			if (this.#shadowRoot) {
-				const fragment = callDOMMethod(document, "createDocumentFragment");
+				const fragment = callDomMethod(document, "createDocumentFragment");
 				const { styleBlocks, stylesheets } = getShadowAssets(this.constructor);
 				for (const stylesheet of stylesheets) {
-					if (!callDOMMethod(stylesheet, "getAttribute", "href")?.trim()) continue;
-					callDOMMethod(fragment, "appendChild", callDOMMethod(stylesheet, "cloneNode", true));
+					if (!callDomMethod(stylesheet, "getAttribute", "href")?.trim()) continue;
+					callDomMethod(fragment, "appendChild", callDomMethod(stylesheet, "cloneNode", true));
 				}
-				for (const styleBlock of styleBlocks) callDOMMethod(fragment, "appendChild", callDOMMethod(styleBlock, "cloneNode", true));
-				callDOMMethod(this.#shadowRoot, "appendChild", fragment);
+				for (const styleBlock of styleBlocks) callDomMethod(fragment, "appendChild", callDomMethod(styleBlock, "cloneNode", true));
+				callDomMethod(this.#shadowRoot, "appendChild", fragment);
 			}
 		}
 		/**
@@ -1886,22 +1897,22 @@
 				return;
 			}
 			const parentComponent = this.parentComponent;
-			if (parentComponent && callDOMMethod(parentComponent, "contains", this) && parentComponent.renderRoot === parentComponent.rootElement) {
-				callDOMMethod(parentComponent, "addEventListener", "initialized", () => {
-					if (this.#connected || !callDOMMethod(parentComponent, "contains", this)) return;
+			if (parentComponent && callDomMethod(parentComponent, "contains", this) && parentComponent.renderRoot === parentComponent.rootElement) {
+				callDomMethod(parentComponent, "addEventListener", "initialized", () => {
+					if (this.#connected || !callDomMethod(parentComponent, "contains", this)) return;
 					this.connectedCallback();
 				}, { once: true });
 				return;
 			}
 			setTimeout(() => {
-				if (this.#connected || !getDOMProperty(this, "isConnected") || !getDOMProperty(this, "parentNode")) return;
+				if (this.#connected || !getDomProperty(this, "isConnected") || !getDomProperty(this, "parentNode")) return;
 				this.#connected = true;
 				this.onConnected();
 				const event = new Event("connected");
-				callDOMMethod(this, "dispatchEvent", event);
+				callDomMethod(this, "dispatchEvent", event);
 				const parentComponent = this.parentComponent;
 				(parentComponent && !parentComponent.initialized ? new Promise((resolve) => {
-					callDOMMethod(parentComponent, "addEventListener", "initialized", resolve, { once: true });
+					callDomMethod(parentComponent, "addEventListener", "initialized", resolve, { once: true });
 				}) : Promise.resolve()).then(() => this.#initializeComponent());
 			}, 0);
 		}
@@ -1929,7 +1940,7 @@
 				bubbles: true,
 				composed: true
 			});
-			callDOMMethod(this.element, "dispatchEvent", event);
+			callDomMethod(this.element, "dispatchEvent", event);
 		}
 		/**
 		* Registers an effect callback.
@@ -1980,7 +1991,7 @@
 		*/
 		ready(callback) {
 			if (this.loaded) callback();
-			else callDOMMethod(this, "addEventListener", "loaded", callback, { once: true });
+			else callDomMethod(this, "addEventListener", "loaded", callback, { once: true });
 		}
 		/**
 		* Renders the component element.
@@ -1988,21 +1999,21 @@
 		* @throws {Error} When the template does not render exactly one supported root element.
 		*/
 		render() {
-			const fragment = callDOMMethod(document, "createRange").createContextualFragment(this.constructor.template);
+			const fragment = callDomMethod(document, "createRange").createContextualFragment(this.constructor.template);
 			if (this.constructor.shadowMode) {
 				const { styleBlocks, stylesheets } = getShadowAssets(this.constructor);
-				for (const node of [...getDOMProperty(fragment, "children")]) if (callDOMMethod(node, "matches", "style")) {
-					if (!styleBlocks.some((block) => callDOMMethod(block, "isEqualNode", node))) styleBlocks.push(node);
-					callDOMMethod(node, "remove");
-				} else if (callDOMMethod(node, "matches", "link[rel=\"stylesheet\"]")) {
-					if (!stylesheets.some((sheet) => callDOMMethod(sheet, "isEqualNode", node))) stylesheets.push(node);
-					callDOMMethod(node, "remove");
+				for (const node of [...getDomProperty(fragment, "children")]) if (callDomMethod(node, "matches", "style")) {
+					if (!styleBlocks.some((block) => callDomMethod(block, "isEqualNode", node))) styleBlocks.push(node);
+					callDomMethod(node, "remove");
+				} else if (callDomMethod(node, "matches", "link[rel=\"stylesheet\"]")) {
+					if (!stylesheets.some((sheet) => callDomMethod(sheet, "isEqualNode", node))) stylesheets.push(node);
+					callDomMethod(node, "remove");
 				}
 			}
-			if (getDOMProperty(fragment, "childElementCount") !== 1) throw new Error("Components must only render a single element");
-			const element = getDOMProperty(fragment, "firstElementChild");
-			if (callDOMMethod(element, "matches", "slot")) throw new Error("Components cannot render a root slot element");
-			if (callDOMMethod(element, "matches", "x-suspense")) throw new Error("Components cannot render a root x-suspense element");
+			if (getDomProperty(fragment, "childElementCount") !== 1) throw new Error("Components must only render a single element");
+			const element = getDomProperty(fragment, "firstElementChild");
+			if (callDomMethod(element, "matches", "slot")) throw new Error("Components cannot render a root slot element");
+			if (callDomMethod(element, "matches", "x-suspense")) throw new Error("Components cannot render a root x-suspense element");
 			return element;
 		}
 		/**
@@ -2016,34 +2027,34 @@
 		* Initializes the component's DOM, bindings, and lifecycle after its parent is ready.
 		*/
 		#initializeComponent() {
-			if (!getDOMProperty(this, "isConnected") || !getDOMProperty(this, "parentNode")) {
+			if (!getDomProperty(this, "isConnected") || !getDomProperty(this, "parentNode")) {
 				this.#connected = false;
 				return;
 			}
-			callDOMMethod(this, "addEventListener", "mounted", () => {
+			callDomMethod(this, "addEventListener", "mounted", () => {
 				this.#mounted = true;
 				this.#visible = true;
 				this.#flushPendingEffects();
 			});
-			callDOMMethod(this, "addEventListener", "dismounted", () => {
+			callDomMethod(this, "addEventListener", "dismounted", () => {
 				this.#mounted = false;
 			});
-			callDOMMethod(this, "addEventListener", "visible", () => {
+			callDomMethod(this, "addEventListener", "visible", () => {
 				this.#visible = true;
 				this.#flushPendingEffects();
 			});
-			callDOMMethod(this, "addEventListener", "invisible", () => {
+			callDomMethod(this, "addEventListener", "invisible", () => {
 				this.#visible = false;
 			});
 			if (!this.#shadowRoot) processSlots(this);
 			const [conditionals, loops] = parseBlocks(this.#rootElement);
 			parseState(this);
-			if (this.#shadowRoot) callDOMMethod(this.#shadowRoot, "appendChild", this.#rootElement);
+			if (this.#shadowRoot) callDomMethod(this.#shadowRoot, "appendChild", this.#rootElement);
 			else {
-				const slot = callDOMMethod(this, "getAttribute", "slot");
-				if (slot !== null) callDOMMethod(this.#rootElement, "setAttribute", "slot", slot);
-				callDOMMethod(getDOMProperty(this, "parentNode"), "insertBefore", this.#rootElement, this);
-				callDOMMethod(this, "remove");
+				const slot = callDomMethod(this, "getAttribute", "slot");
+				if (slot !== null) callDomMethod(this.#rootElement, "setAttribute", "slot", slot);
+				callDomMethod(getDomProperty(this, "parentNode"), "insertBefore", this.#rootElement, this);
+				callDomMethod(this, "remove");
 				this.#setElement(this.#rootElement);
 			}
 			this.#initialized = true;
@@ -2054,11 +2065,11 @@
 			processConditionals(this, conditionals);
 			processLoops(this, loops);
 			const event = new Event("initialized");
-			callDOMMethod(this, "dispatchEvent", event);
+			callDomMethod(this, "dispatchEvent", event);
 			this.#waitForLoad().then(() => {
 				this.#loaded = true;
 				const event = new Event("loaded");
-				callDOMMethod(this, "dispatchEvent", event);
+				callDomMethod(this, "dispatchEvent", event);
 			});
 		}
 		/**
@@ -2071,7 +2082,7 @@
 			this.#element = element;
 			const owner = this[componentSymbol];
 			if (owner && !owner.#shadowRoot) owner.#setElement(element);
-			callDOMMethod(this, "dispatchEvent", new CustomEvent("elementchange", { detail: {
+			callDomMethod(this, "dispatchEvent", new CustomEvent("elementchange", { detail: {
 				element,
 				previous
 			} }));
@@ -2102,51 +2113,51 @@
 	function define(tagName, html, templateUrl) {
 		if (!isComponent(tagName)) throw new Error("Components must begin with \"x-\"");
 		if (customElements.get(tagName)) throw new Error("Element has already been defined");
-		const container = callDOMMethod(document, "createElement", "div");
+		const container = callDomMethod(document, "createElement", "div");
 		container.innerHTML = html;
 		const componentShadowMode = parseShadowMode(container);
-		const elements = callDOMMethod(container, "querySelectorAll", ":scope > :not(script, link[rel=\"stylesheet\"], style)");
+		const elements = callDomMethod(container, "querySelectorAll", ":scope > :not(script, link[rel=\"stylesheet\"], style)");
 		if (elements.length !== 1) throw new Error("Components must render a single element");
-		if (callDOMMethod(elements[0], "matches", "slot")) throw new Error("Components cannot render a root slot element");
-		if (callDOMMethod(elements[0], "matches", "x-suspense")) throw new Error("Components cannot render a root x-suspense element");
-		const sourceScripts = callDOMMethod(container, "querySelectorAll", ":scope > script[src]");
-		const connectedScripts = callDOMMethod(container, "querySelectorAll", ":scope > script[connected]:not([src])");
-		const initializedScripts = callDOMMethod(container, "querySelectorAll", ":scope > script:not([connected], [src])");
-		const stylesheets = callDOMMethod(container, "querySelectorAll", ":scope > link[rel=\"stylesheet\"]");
-		const styleBlocks = callDOMMethod(container, "querySelectorAll", ":scope > style");
+		if (callDomMethod(elements[0], "matches", "slot")) throw new Error("Components cannot render a root slot element");
+		if (callDomMethod(elements[0], "matches", "x-suspense")) throw new Error("Components cannot render a root x-suspense element");
+		const sourceScripts = callDomMethod(container, "querySelectorAll", ":scope > script[src]");
+		const connectedScripts = callDomMethod(container, "querySelectorAll", ":scope > script[connected]:not([src])");
+		const initializedScripts = callDomMethod(container, "querySelectorAll", ":scope > script:not([connected], [src])");
+		const stylesheets = callDomMethod(container, "querySelectorAll", ":scope > link[rel=\"stylesheet\"]");
+		const styleBlocks = callDomMethod(container, "querySelectorAll", ":scope > style");
 		const promises = [];
 		for (const sourceScript of sourceScripts) {
-			const source = callDOMMethod(sourceScript, "getAttribute", "src")?.trim();
+			const source = callDomMethod(sourceScript, "getAttribute", "src")?.trim();
 			if (!source) continue;
 			const src = new URL(source, templateUrl).href;
-			const script = callDOMMethod(document, "createElement", "script");
-			callDOMMethod(script, "setAttribute", "src", src);
-			callDOMMethod(script, "setAttribute", "type", "text/javascript");
+			const script = callDomMethod(document, "createElement", "script");
+			callDomMethod(script, "setAttribute", "src", src);
+			callDomMethod(script, "setAttribute", "type", "text/javascript");
 			script.async = false;
 			promises.push(loadResource(script));
 		}
 		for (const stylesheet of stylesheets) {
-			const source = callDOMMethod(stylesheet, "getAttribute", "href")?.trim();
+			const source = callDomMethod(stylesheet, "getAttribute", "href")?.trim();
 			if (!source) continue;
 			const href = new URL(source, templateUrl).href;
-			callDOMMethod(stylesheet, "setAttribute", "href", href);
+			callDomMethod(stylesheet, "setAttribute", "href", href);
 			if (componentShadowMode) continue;
 			promises.push(loadResource(stylesheet));
 		}
-		if (!componentShadowMode) for (const styleBlock of styleBlocks) callDOMMethod(getDOMProperty(document, "head"), "appendChild", styleBlock);
+		if (!componentShadowMode) for (const styleBlock of styleBlocks) callDomMethod(getDomProperty(document, "head"), "appendChild", styleBlock);
 		return Promise.all(promises).then(() => {
 			const ComponentClass = class extends Component {
 				static shadowMode = componentShadowMode;
 				initialize() {
 					super.initialize();
-					for (const [index, script] of initializedScripts.entries()) createFunction(tagName, ["script", `initialized-${index}`], getDOMProperty(script, "innerText")).call(this);
+					for (const [index, script] of initializedScripts.entries()) createFunction(tagName, ["script", `initialized-${index}`], getDomProperty(script, "innerText")).call(this);
 				}
 				onConnected() {
 					super.onConnected();
-					for (const [index, script] of connectedScripts.entries()) createFunction(tagName, ["script", `connected-${index}`], getDOMProperty(script, "innerText")).call(this);
+					for (const [index, script] of connectedScripts.entries()) createFunction(tagName, ["script", `connected-${index}`], getDomProperty(script, "innerText")).call(this);
 				}
 				render() {
-					return callDOMMethod(elements[0], "cloneNode", true);
+					return callDomMethod(elements[0], "cloneNode", true);
 				}
 			};
 			setShadowAssets(ComponentClass, {
@@ -2162,20 +2173,20 @@
 	* @returns {Promise<void>} A promise that resolves once the resource has loaded.
 	*/
 	function loadResource(element) {
-		const isScript = getDOMProperty(element, "localName") === "script";
+		const isScript = getDomProperty(element, "localName") === "script";
 		const cache = isScript ? loadedScripts : loadedStylesheets;
-		const url = isScript ? getDOMProperty(element, "src") : getDOMProperty(element, "href");
+		const url = isScript ? getDomProperty(element, "src") : getDomProperty(element, "href");
 		if (cache.has(url)) return cache.get(url);
 		const promise = new Promise((resolve, reject) => {
 			element.onload = () => resolve();
 			element.onerror = () => {
-				callDOMMethod(element, "remove");
+				callDomMethod(element, "remove");
 				cache.delete(url);
 				reject(/* @__PURE__ */ new Error(`Failed to load ${isScript ? "script" : "stylesheet"} "${url}"`));
 			};
 		});
 		cache.set(url, promise);
-		callDOMMethod(getDOMProperty(document, "head"), "appendChild", element);
+		callDomMethod(getDomProperty(document, "head"), "appendChild", element);
 		return promise;
 	}
 	/**
@@ -2184,15 +2195,15 @@
 	* @returns {'open'|'closed'|null} The parsed shadow mode, or `null` if none was declared.
 	*/
 	function parseShadowMode(container) {
-		for (const node of [...getDOMProperty(container, "childNodes")]) {
-			if (getDOMProperty(node, "nodeType") !== Node.COMMENT_NODE) continue;
-			const value = getDOMProperty(node, "nodeValue")?.trim().toLowerCase();
+		for (const node of [...getDomProperty(container, "childNodes")]) {
+			if (getDomProperty(node, "nodeType") !== Node.COMMENT_NODE) continue;
+			const value = getDomProperty(node, "nodeValue")?.trim().toLowerCase();
 			if (value === "shadow" || value === "shadow:open") {
-				callDOMMethod(node, "remove");
+				callDomMethod(node, "remove");
 				return "open";
 			}
 			if (value === "shadow:closed") {
-				callDOMMethod(node, "remove");
+				callDomMethod(node, "remove");
 				return "closed";
 			}
 		}
@@ -2208,8 +2219,8 @@
 	function load(nodes, { baseUrl = null, extension = null } = {}) {
 		if (!baseUrl) throw new Error("Base URL for components is not set");
 		for (const node of nodes) {
-			if (getDOMProperty(node, "nodeType") !== Node.ELEMENT_NODE) continue;
-			const tagName = getDOMProperty(node, "localName");
+			if (getDomProperty(node, "nodeType") !== Node.ELEMENT_NODE) continue;
+			const tagName = getDomProperty(node, "localName");
 			if (!isComponent(tagName) || customElements.get(tagName)) continue;
 			if (loadingComponents.has(tagName)) continue;
 			loadingComponents.add(tagName);
@@ -2226,14 +2237,14 @@
 	* @param {Document|Element} [root=document] The root whose resources should be registered.
 	*/
 	function registerLoadedResources(root = document) {
-		for (const script of callDOMMethod(root, "querySelectorAll", "script[src]")) {
-			const src = getDOMProperty(script, "src");
-			if (!callDOMMethod(script, "getAttribute", "src")?.trim() || loadedScripts.has(src)) continue;
+		for (const script of callDomMethod(root, "querySelectorAll", "script[src]")) {
+			const src = getDomProperty(script, "src");
+			if (!callDomMethod(script, "getAttribute", "src")?.trim() || loadedScripts.has(src)) continue;
 			loadedScripts.set(src, Promise.resolve());
 		}
-		for (const stylesheet of callDOMMethod(root, "querySelectorAll", "link[rel=\"stylesheet\"]")) {
-			const href = getDOMProperty(stylesheet, "href");
-			if (!callDOMMethod(stylesheet, "getAttribute", "href")?.trim() || loadedStylesheets.has(href)) continue;
+		for (const stylesheet of callDomMethod(root, "querySelectorAll", "link[rel=\"stylesheet\"]")) {
+			const href = getDomProperty(stylesheet, "href");
+			if (!callDomMethod(stylesheet, "getAttribute", "href")?.trim() || loadedStylesheets.has(href)) continue;
 			loadedStylesheets.set(href, Promise.resolve());
 		}
 	}
@@ -2264,14 +2275,14 @@
 		*/
 		initialize() {
 			super.initialize();
-			const disposals = [...callDOMMethod(this.fallback, "querySelectorAll", "template")].map((template) => bindTemplate(this, template));
+			const disposals = [...callDomMethod(this.fallback, "querySelectorAll", "template")].map((template) => bindTemplate(this, template));
 			waitForChildren(this, this.content).then(() => {
 				for (const dispose of disposals) dispose();
-				const parent = getDOMProperty(this.rootElement, "parentNode");
+				const parent = getDomProperty(this.rootElement, "parentNode");
 				if (!parent) return;
 				const nodes = this.getSlot().assigned();
-				for (const node of nodes) callDOMMethod(parent, "insertBefore", node, this.rootElement);
-				callDOMMethod(this.rootElement, "remove");
+				for (const node of nodes) callDomMethod(parent, "insertBefore", node, this.rootElement);
+				callDomMethod(this.rootElement, "remove");
 			});
 		}
 	};
@@ -2287,13 +2298,13 @@
 	var currentExtension = null;
 	var pendingBootstrapCallback = null;
 	var bootstrapCallback = () => {
-		const elements = callDOMMethod(getDOMProperty(document, "body"), "querySelectorAll", ":not(script, link[rel=\"stylesheet\"], style)");
+		const elements = callDomMethod(getDomProperty(document, "body"), "querySelectorAll", ":not(script, link[rel=\"stylesheet\"], style)");
 		registerLoadedResources();
 		if (!intersectionObserver) intersectionObserver = new IntersectionObserver((entries) => {
 			for (const entry of entries) for (const component of findComponentChain(entry.target)) {
 				if (entry.isIntersecting === component.visible) continue;
 				const event = new Event(entry.isIntersecting ? "visible" : "invisible");
-				callDOMMethod(component, "dispatchEvent", event);
+				callDomMethod(component, "dispatchEvent", event);
 			}
 		});
 		if (!mutationObserver) {
@@ -2307,16 +2318,16 @@
 				}
 				loadComponents([...addedNodes]);
 				for (const node of removedNodes) {
-					if (getDOMProperty(node, "isConnected")) continue;
+					if (getDomProperty(node, "isConnected")) continue;
 					dismountNode(node);
 				}
 				for (const node of addedNodes) {
-					if (!getDOMProperty(node, "isConnected")) continue;
+					if (!getDomProperty(node, "isConnected")) continue;
 					mountNode(node);
 				}
 			});
 			for (const element of elements) mountNode(element);
-			mutationObserver.observe(getDOMProperty(document, "body"), {
+			mutationObserver.observe(getDomProperty(document, "body"), {
 				childList: true,
 				subtree: true
 			});
@@ -2333,13 +2344,13 @@
 			intersectionObserver.unobserve(node);
 		}
 		for (const component of findComponentChain(node)) {
-			if (getDOMProperty(component.element, "isConnected") || !mountedComponents.has(component)) continue;
+			if (getDomProperty(component.element, "isConnected") || !mountedComponents.has(component)) continue;
 			mountedComponents.delete(component);
-			callDOMMethod(component, "dispatchEvent", new Event("dismounted"));
+			callDomMethod(component, "dispatchEvent", new Event("dismounted"));
 		}
-		if (!isComponent(getDOMProperty(node, "localName")) || !(node.renderRoot instanceof ShadowRoot)) return;
+		if (!isComponent(getDomProperty(node, "localName")) || !(node.renderRoot instanceof ShadowRoot)) return;
 		const renderRoot = node.renderRoot;
-		const elements = callDOMMethod(renderRoot, "querySelectorAll", "*");
+		const elements = callDomMethod(renderRoot, "querySelectorAll", "*");
 		for (const element of elements) dismountNode(element);
 	};
 	/**
@@ -2358,7 +2369,7 @@
 	* @param {Element} node The node to mount.
 	*/
 	var mountNode = (node) => {
-		if (!getDOMProperty(node, "isConnected")) return;
+		if (!getDomProperty(node, "isConnected")) return;
 		const owners = findComponentChain(node);
 		if (owners.length) {
 			if (!observedNodes.has(node)) {
@@ -2368,14 +2379,14 @@
 			for (const component of owners) {
 				if (mountedComponents.has(component)) continue;
 				mountedComponents.add(component);
-				callDOMMethod(component, "dispatchEvent", new Event("mounted"));
+				callDomMethod(component, "dispatchEvent", new Event("mounted"));
 			}
 		}
-		if (!isComponent(getDOMProperty(node, "localName"))) return;
+		if (!isComponent(getDomProperty(node, "localName"))) return;
 		if (!node.initialized) {
 			if (pendingComponents.has(node)) return;
 			pendingComponents.add(node);
-			callDOMMethod(node, "addEventListener", "initialized", () => {
+			callDomMethod(node, "addEventListener", "initialized", () => {
 				pendingComponents.delete(node);
 				mountNode(node);
 			}, { once: true });
@@ -2390,7 +2401,7 @@
 				subtree: true
 			});
 		}
-		const elements = callDOMMethod(renderRoot, "querySelectorAll", "*");
+		const elements = callDomMethod(renderRoot, "querySelectorAll", "*");
 		loadComponents(elements);
 		for (const element of elements) mountNode(element);
 	};
@@ -2404,9 +2415,9 @@
 		if (!customElements.get("x-suspense")) customElements.define("x-suspense", Suspense);
 		if (Object.hasOwn(options, "baseUrl")) currentBaseUrl = options.baseUrl;
 		if (Object.hasOwn(options, "extension")) currentExtension = options.extension;
-		if (getDOMProperty(document, "body")) {
+		if (getDomProperty(document, "body")) {
 			if (pendingBootstrapCallback) {
-				callDOMMethod(document, "removeEventListener", "DOMContentLoaded", pendingBootstrapCallback);
+				callDomMethod(document, "removeEventListener", "DOMContentLoaded", pendingBootstrapCallback);
 				pendingBootstrapCallback = null;
 			}
 			bootstrapCallback();
@@ -2415,7 +2426,7 @@
 				pendingBootstrapCallback = null;
 				bootstrapCallback();
 			};
-			callDOMMethod(document, "addEventListener", "DOMContentLoaded", pendingBootstrapCallback, { once: true });
+			callDomMethod(document, "addEventListener", "DOMContentLoaded", pendingBootstrapCallback, { once: true });
 		}
 	}
 

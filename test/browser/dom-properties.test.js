@@ -7,7 +7,7 @@ const helpersSource = fs.readFileSync('src/helpers.js', 'utf8');
 test.describe('DOM prototype access', () => {
     test('bypasses DOM own properties and preserves ordinary values and receivers', async ({ page }) => {
         const result = await page.evaluate(async (source) => {
-            const { callDOMMethod, getDOMProperty } = await import(`data:text/javascript,${encodeURIComponent(source)}`);
+            const { callDomMethod, getDomProperty } = await import(`data:text/javascript,${encodeURIComponent(source)}`);
             const element = document.createElement('div');
             Object.defineProperty(element, 'localName', { value: 'overridden' });
             element.getAttribute = () => 'overridden';
@@ -32,17 +32,17 @@ test.describe('DOM prototype access', () => {
             foreignForm.setAttribute('data-value', 'foreign');
 
             return {
-                element: getDOMProperty(element, 'localName'),
-                attribute: callDOMMethod(element, 'getAttribute', 'data-value'),
-                ordinary: getDOMProperty(ordinary, 'value'),
-                method: callDOMMethod(ordinary, key, 2),
-                dictionary: getDOMProperty(dictionary, 'value'),
-                string: getDOMProperty('text', 'length'),
-                fragment: getDOMProperty(fragment, 'nodeType'),
-                comment: getDOMProperty(comment, 'nodeType'),
-                svg: getDOMProperty(svg, 'localName'),
-                foreign: getDOMProperty(foreignForm, 'localName'),
-                foreignAttribute: callDOMMethod(foreignForm, 'getAttribute', 'data-value'),
+                element: getDomProperty(element, 'localName'),
+                attribute: callDomMethod(element, 'getAttribute', 'data-value'),
+                ordinary: getDomProperty(ordinary, 'value'),
+                method: callDomMethod(ordinary, key, 2),
+                dictionary: getDomProperty(dictionary, 'value'),
+                string: getDomProperty('text', 'length'),
+                fragment: getDomProperty(fragment, 'nodeType'),
+                comment: getDomProperty(comment, 'nodeType'),
+                svg: getDomProperty(svg, 'localName'),
+                foreign: getDomProperty(foreignForm, 'localName'),
+                foreignAttribute: callDomMethod(foreignForm, 'getAttribute', 'data-value'),
             };
         }, helpersSource);
 

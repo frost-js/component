@@ -10,8 +10,8 @@ export const componentSymbol = Symbol('component');
  * @param {...*} args The arguments to pass.
  * @returns {*} The method's return value.
  */
-export const callDOMMethod = (node, method, ...args) =>
-    Reflect.apply(getDOMProperty(node, method), node, args);
+export const callDomMethod = (node, method, ...args) =>
+    Reflect.apply(getDomProperty(node, method), node, args);
 
 /**
  * Finds child components and the DOM subtrees that can change their membership.
@@ -30,16 +30,16 @@ export function findChildren(component, element) {
     const visit = (element) => {
         if (element[componentSymbol] && element[componentSymbol] !== component) {
             children.push(element[componentSymbol]);
-        } else if (isComponent(getDOMProperty(element, 'localName'))) {
+        } else if (isComponent(getDomProperty(element, 'localName'))) {
             children.push(element);
         } else if (element instanceof HTMLSlotElement) {
-            for (const child of callDOMMethod(element, 'assignedElements', { flatten: true })) {
+            for (const child of callDomMethod(element, 'assignedElements', { flatten: true })) {
                 // Forwarded content can live outside the root and host subtrees.
                 targets.add(child);
                 visit(child);
             }
         } else {
-            for (const child of getDOMProperty(element, 'children')) {
+            for (const child of getDomProperty(element, 'children')) {
                 visit(child);
             }
         }
@@ -56,7 +56,7 @@ export function findChildren(component, element) {
  * @returns {Component[]} The components represented by the element, from inner to outer.
  */
 export function findComponentChain(element) {
-    const isShadowHost = isComponent(getDOMProperty(element, 'localName')) &&
+    const isShadowHost = isComponent(getDomProperty(element, 'localName')) &&
         element.initialized &&
         element.renderRoot instanceof ShadowRoot;
     let component = isShadowHost ?
@@ -94,24 +94,24 @@ export function findParent(component) {
         component.element :
         component;
 
-    let parent = getDOMProperty(baseNode, 'parentNode');
+    let parent = getDomProperty(baseNode, 'parentNode');
     while (parent) {
         if (parent[componentSymbol]) {
             return parent[componentSymbol];
         }
 
-        const nodeType = getDOMProperty(parent, 'nodeType');
-        const host = nodeType === Node.DOCUMENT_FRAGMENT_NODE ? getDOMProperty(parent, 'host') : null;
+        const nodeType = getDomProperty(parent, 'nodeType');
+        const host = nodeType === Node.DOCUMENT_FRAGMENT_NODE ? getDomProperty(parent, 'host') : null;
         if (host) {
             parent = host;
             continue;
         }
 
-        if (nodeType === Node.ELEMENT_NODE && isComponent(getDOMProperty(parent, 'localName'))) {
+        if (nodeType === Node.ELEMENT_NODE && isComponent(getDomProperty(parent, 'localName'))) {
             return parent;
         }
 
-        parent = getDOMProperty(parent, 'parentNode');
+        parent = getDomProperty(parent, 'parentNode');
     }
 
     return null;
@@ -148,8 +148,8 @@ export function findPropertyOwner(target, property, { includeSelf = true, stopAt
  * @returns {Element[]} The flattened element list.
  */
 export function flattenElements(nodes) {
-    return [...nodes].flatMap((node) => getDOMProperty(node, 'nodeType') === Node.ELEMENT_NODE ?
-        [node, ...callDOMMethod(node, 'querySelectorAll', '*')] :
+    return [...nodes].flatMap((node) => getDomProperty(node, 'nodeType') === Node.ELEMENT_NODE ?
+        [node, ...callDomMethod(node, 'querySelectorAll', '*')] :
         [],
     );
 }
@@ -160,7 +160,7 @@ export function flattenElements(nodes) {
  * @param {string|symbol} property The property to read.
  * @returns {*} The property value.
  */
-export const getDOMProperty = (node, property) => {
+export const getDomProperty = (node, property) => {
     const prototype = Object.getPrototypeOf(node);
     return prototype && 'nodeType' in prototype ?
         Reflect.get(prototype, property, node) :
@@ -239,14 +239,14 @@ export function waitForChildren(component, element = component.rootElement) {
                     return true;
                 }
 
-                callDOMMethod(child, 'removeEventListener', 'loaded', check);
+                callDomMethod(child, 'removeEventListener', 'loaded', check);
                 return false;
             });
 
             for (const child of children) {
                 if (!child.loaded && !pendingChildren.includes(child)) {
                     pendingChildren.push(child);
-                    callDOMMethod(child, 'addEventListener', 'loaded', check, { once: true });
+                    callDomMethod(child, 'addEventListener', 'loaded', check, { once: true });
                 }
             }
 
@@ -263,15 +263,15 @@ export function waitForChildren(component, element = component.rootElement) {
                 return;
             }
 
-            callDOMMethod(element, 'removeEventListener', 'slotchange', check);
+            callDomMethod(element, 'removeEventListener', 'slotchange', check);
             resolve();
         };
 
         const observer = new MutationObserver(check);
-        callDOMMethod(element, 'addEventListener', 'slotchange', check);
+        callDomMethod(element, 'addEventListener', 'slotchange', check);
 
         for (const child of pendingChildren) {
-            callDOMMethod(child, 'addEventListener', 'loaded', check, { once: true });
+            callDomMethod(child, 'addEventListener', 'loaded', check, { once: true });
         }
 
         check();

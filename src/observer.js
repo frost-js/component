@@ -1,4 +1,4 @@
-import { callDOMMethod, findComponentChain, flattenElements, getDOMProperty, isComponent } from './helpers.js';
+import { callDomMethod, findComponentChain, flattenElements, getDomProperty, isComponent } from './helpers.js';
 import { load, registerLoadedResources } from './loader.js';
 import Suspense from './suspense.js';
 
@@ -13,7 +13,7 @@ let currentExtension = null;
 let pendingBootstrapCallback = null;
 
 const bootstrapCallback = () => {
-    const elements = callDOMMethod(getDOMProperty(document, 'body'), 'querySelectorAll', ':not(script, link[rel="stylesheet"], style)');
+    const elements = callDomMethod(getDomProperty(document, 'body'), 'querySelectorAll', ':not(script, link[rel="stylesheet"], style)');
 
     registerLoadedResources();
 
@@ -26,7 +26,7 @@ const bootstrapCallback = () => {
                     }
 
                     const event = new Event(entry.isIntersecting ? 'visible' : 'invisible');
-                    callDOMMethod(component, 'dispatchEvent', event);
+                    callDomMethod(component, 'dispatchEvent', event);
                 }
             }
         });
@@ -54,7 +54,7 @@ const bootstrapCallback = () => {
             loadComponents([...addedNodes]);
 
             for (const node of removedNodes) {
-                if (getDOMProperty(node, 'isConnected')) {
+                if (getDomProperty(node, 'isConnected')) {
                     continue;
                 }
 
@@ -62,7 +62,7 @@ const bootstrapCallback = () => {
             }
 
             for (const node of addedNodes) {
-                if (!getDOMProperty(node, 'isConnected')) {
+                if (!getDomProperty(node, 'isConnected')) {
                     continue;
                 }
 
@@ -74,7 +74,7 @@ const bootstrapCallback = () => {
             mountNode(element);
         }
 
-        mutationObserver.observe(getDOMProperty(document, 'body'), {
+        mutationObserver.observe(getDomProperty(document, 'body'), {
             childList: true,
             subtree: true,
         });
@@ -94,20 +94,20 @@ const dismountNode = (node) => {
     }
 
     for (const component of findComponentChain(node)) {
-        if (getDOMProperty(component.element, 'isConnected') || !mountedComponents.has(component)) {
+        if (getDomProperty(component.element, 'isConnected') || !mountedComponents.has(component)) {
             continue;
         }
 
         mountedComponents.delete(component);
-        callDOMMethod(component, 'dispatchEvent', new Event('dismounted'));
+        callDomMethod(component, 'dispatchEvent', new Event('dismounted'));
     }
 
-    if (!isComponent(getDOMProperty(node, 'localName')) || !(node.renderRoot instanceof ShadowRoot)) {
+    if (!isComponent(getDomProperty(node, 'localName')) || !(node.renderRoot instanceof ShadowRoot)) {
         return;
     }
 
     const renderRoot = node.renderRoot;
-    const elements = callDOMMethod(renderRoot, 'querySelectorAll', '*');
+    const elements = callDomMethod(renderRoot, 'querySelectorAll', '*');
 
     for (const element of elements) {
         dismountNode(element);
@@ -131,7 +131,7 @@ const loadComponents = (nodes) => {
  * @param {Element} node The node to mount.
  */
 const mountNode = (node) => {
-    if (!getDOMProperty(node, 'isConnected')) {
+    if (!getDomProperty(node, 'isConnected')) {
         return;
     }
 
@@ -148,11 +148,11 @@ const mountNode = (node) => {
             }
 
             mountedComponents.add(component);
-            callDOMMethod(component, 'dispatchEvent', new Event('mounted'));
+            callDomMethod(component, 'dispatchEvent', new Event('mounted'));
         }
     }
 
-    if (!isComponent(getDOMProperty(node, 'localName'))) {
+    if (!isComponent(getDomProperty(node, 'localName'))) {
         return;
     }
 
@@ -162,7 +162,7 @@ const mountNode = (node) => {
         }
 
         pendingComponents.add(node);
-        callDOMMethod(node, 'addEventListener', 'initialized', () => {
+        callDomMethod(node, 'addEventListener', 'initialized', () => {
             pendingComponents.delete(node);
             mountNode(node);
         }, { once: true });
@@ -183,7 +183,7 @@ const mountNode = (node) => {
         });
     }
 
-    const elements = callDOMMethod(renderRoot, 'querySelectorAll', '*');
+    const elements = callDomMethod(renderRoot, 'querySelectorAll', '*');
 
     loadComponents(elements);
 
@@ -211,9 +211,9 @@ export function bootstrap(options = {}) {
         currentExtension = options.extension;
     }
 
-    if (getDOMProperty(document, 'body')) {
+    if (getDomProperty(document, 'body')) {
         if (pendingBootstrapCallback) {
-            callDOMMethod(document, 'removeEventListener', 'DOMContentLoaded', pendingBootstrapCallback);
+            callDomMethod(document, 'removeEventListener', 'DOMContentLoaded', pendingBootstrapCallback);
             pendingBootstrapCallback = null;
         }
 
@@ -224,6 +224,6 @@ export function bootstrap(options = {}) {
             bootstrapCallback();
         };
 
-        callDOMMethod(document, 'addEventListener', 'DOMContentLoaded', pendingBootstrapCallback, { once: true });
+        callDomMethod(document, 'addEventListener', 'DOMContentLoaded', pendingBootstrapCallback, { once: true });
     }
 }

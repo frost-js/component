@@ -351,6 +351,7 @@ Notes:
 <x-todo-item x:each="items" x:id="id"></x-todo-item>
 ```
 
+- Reordering existing rows uses `moveBefore()` where supported to keep focus and text selection inside a moved row.
 - `x:each` defaults to `items` when left empty
 - `x:id` defaults to `id`
 - The iterable must resolve to an array

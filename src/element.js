@@ -1,4 +1,4 @@
-import { callDOMMethod } from './helpers.js';
+import { callDomMethod } from './helpers.js';
 
 /**
  * Collects elements keyed by `x:key`.
@@ -7,17 +7,17 @@ import { callDOMMethod } from './helpers.js';
  * @throws {Error} When duplicate keys are found.
  */
 export function parseElements(element) {
-    const elements = [...callDOMMethod(element, 'querySelectorAll', '[x\\:key]')];
+    const elements = [...callDomMethod(element, 'querySelectorAll', '[x\\:key]')];
 
-    if (callDOMMethod(element, 'matches', '[x\\:key]')) {
+    if (callDomMethod(element, 'matches', '[x\\:key]')) {
         elements.unshift(element);
     }
 
     const result = new Map();
 
     for (const element of elements) {
-        const key = callDOMMethod(element, 'getAttribute', 'x:key');
-        callDOMMethod(element, 'removeAttribute', 'x:key');
+        const key = callDomMethod(element, 'getAttribute', 'x:key');
+        callDomMethod(element, 'removeAttribute', 'x:key');
 
         if (!key) {
             continue;

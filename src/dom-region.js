@@ -1,9 +1,9 @@
-import { callDOMMethod, getDOMProperty } from './helpers.js';
+import { callDomMethod, getDomProperty } from './helpers.js';
 
 /**
  * Keeps a group of DOM nodes between stable comment markers.
  */
-export default class DOMRegion {
+export default class DomRegion {
     #fragment;
 
     /**
@@ -20,10 +20,10 @@ export default class DOMRegion {
      * Detaches the content while leaving the markers in place.
      */
     hide() {
-        this.#fragment ??= callDOMMethod(document, 'createDocumentFragment');
+        this.#fragment ??= callDomMethod(document, 'createDocumentFragment');
         let node;
-        while ((node = getDOMProperty(this.start, 'nextSibling')) !== this.end) {
-            callDOMMethod(this.#fragment, 'appendChild', node);
+        while ((node = getDomProperty(this.start, 'nextSibling')) !== this.end) {
+            callDomMethod(this.#fragment, 'appendChild', node);
         }
     }
 
@@ -32,11 +32,26 @@ export default class DOMRegion {
      * @param {Node} node The node to insert before.
      */
     moveBefore(node) {
-        if (node === this.start || getDOMProperty(this.end, 'nextSibling') === node) {
+        if (node === this.start || getDomProperty(this.end, 'nextSibling') === node) {
             return;
         }
 
-        callDOMMethod(node, 'before', this.#getRange().extractContents());
+        const parent = getDomProperty(node, 'parentNode');
+
+        // New rows start in a fragment. Only reorder existing siblings in place.
+        if (getDomProperty(this.start, 'parentNode') !== parent || typeof getDomProperty(parent, 'moveBefore') !== 'function') {
+            callDomMethod(node, 'before', this.#getRange().extractContents());
+            return;
+        }
+
+        let current = this.start;
+        while (current !== this.end) {
+            const next = getDomProperty(current, 'nextSibling');
+            callDomMethod(parent, 'moveBefore', current, node);
+            current = next;
+        }
+
+        callDomMethod(parent, 'moveBefore', this.end, node);
     }
 
     /**
@@ -50,8 +65,8 @@ export default class DOMRegion {
      * Restores hidden content without moving content that is already shown.
      */
     show() {
-        if (this.#fragment && callDOMMethod(this.#fragment, 'hasChildNodes')) {
-            callDOMMethod(this.end, 'before', this.#fragment);
+        if (this.#fragment && callDomMethod(this.#fragment, 'hasChildNodes')) {
+            callDomMethod(this.end, 'before', this.#fragment);
         }
     }
 
@@ -60,7 +75,7 @@ export default class DOMRegion {
      * @returns {Range} The region's current DOM range.
      */
     #getRange() {
-        const range = callDOMMethod(document, 'createRange');
+        const range = callDomMethod(document, 'createRange');
         range.setStartBefore(this.start);
         range.setEndAfter(this.end);
         return range;

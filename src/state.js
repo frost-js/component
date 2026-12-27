@@ -1,7 +1,7 @@
 /** @import { default as Component } from './component.js'; */
 
 import { createFunction } from './evaluator.js';
-import { callDOMMethod, getDOMProperty, isPlainObject } from './helpers.js';
+import { callDomMethod, getDomProperty, isPlainObject } from './helpers.js';
 
 const initialStates = new WeakMap();
 
@@ -34,9 +34,9 @@ function consumeInitialState(component) {
  * @param {Component} component The component to populate with state.
  */
 export function parseState(component) {
-    for (const attr of [...getDOMProperty(component, 'attributes')]) {
-        const name = getDOMProperty(attr, 'name');
-        const attributeValue = getDOMProperty(attr, 'value');
+    for (const attr of [...getDomProperty(component, 'attributes')]) {
+        const name = getDomProperty(attr, 'name');
+        const attributeValue = getDomProperty(attr, 'value');
 
         if (name === 'slot' || name.startsWith('x:')) {
             continue;
@@ -59,7 +59,7 @@ export function parseState(component) {
             component.state[name] = value;
         }
 
-        callDOMMethod(component, 'removeAttribute', name);
+        callDomMethod(component, 'removeAttribute', name);
     }
 
     const initialState = consumeInitialState(component);

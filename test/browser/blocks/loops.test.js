@@ -106,6 +106,36 @@ test.describe('Component loops', () => {
             await expect(page.locator('[x\\:component="x-parent"] .item')).toHaveCount(0);
         });
 
+        for (const fallback of [false, true]) {
+            test(`reorders a focused keyed row (fallback=${fallback})`, async ({ page }) => {
+                const native = await page.evaluate((fallback) => {
+                    if (fallback) {
+                        delete Element.prototype.moveBefore;
+                    }
+                    return typeof Element.prototype.moveBefore === 'function';
+                }, fallback);
+                await defineComponent(page, 'x-child', 'XChild', '<div class="item"><input value="Draft text"><span>{name}</span></div>');
+                await defineComponent(page, 'x-parent', 'XParent', '<div><x-child x:each="items" x:id="id"></x-child></div>');
+                const parent = await mountComponent(page, '<x-parent items="[]"></x-parent>');
+                const items = [{ id: 1, name: 'First' }, { id: 2, name: 'Second' }];
+                await updateState(page, parent, { items });
+                const rows = page.locator('.item');
+                await expect(rows.locator('span')).toHaveText(['First', 'Second']);
+                const input = await rows.last().locator('input').elementHandle();
+                await input.focus();
+                await input.evaluate((node) => node.setSelectionRange(1, 4));
+
+                await updateState(page, parent, { items: items.reverse() });
+
+                await expect(rows.locator('span')).toHaveText(['Second', 'First']);
+                expect(await input.evaluate((node) => node === document.querySelector('.item input'))).toBe(true);
+                if (native) {
+                    await expect(rows.first().locator('input')).toBeFocused();
+                    expect(await input.evaluate((node) => [node.selectionStart, node.selectionEnd])).toEqual([1, 4]);
+                }
+            });
+        }
+
         for (const count of [1, 3]) {
             test(`preserves input focus when updating ${count} loop rows without reordering`, async ({ page }) => {
                 await defineComponent(page, 'x-child', 'XChild', '<div class="item"><input value="Draft text"><span>{name}</span></div>');
