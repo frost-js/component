@@ -1,17 +1,11 @@
 /** @import { default as Component } from './component.js'; */
 
+import { callDomMethod, getDomProperty } from '@fr0st/core';
+
+export { callDomMethod, getDomProperty };
+
 /** The component that owns a rendered DOM element. */
 export const componentSymbol = Symbol('component');
-
-/**
- * Calls a DOM method without named-property collisions, preserving the receiver.
- * @param {*} node The node or ordinary value.
- * @param {string|symbol} method The method to call.
- * @param {...*} args The arguments to pass.
- * @returns {*} The method's return value.
- */
-export const callDomMethod = (node, method, ...args) =>
-    Reflect.apply(getDomProperty(node, method), node, args);
 
 /**
  * Finds child components and the DOM subtrees that can change their membership.
@@ -153,19 +147,6 @@ export function flattenElements(nodes) {
         [],
     );
 }
-
-/**
- * Reads a DOM prototype property without named-property collisions, or an ordinary property for non-DOM values.
- * @param {*} node The node or ordinary value.
- * @param {string|symbol} property The property to read.
- * @returns {*} The property value.
- */
-export const getDomProperty = (node, property) => {
-    const prototype = Object.getPrototypeOf(node);
-    return prototype && 'nodeType' in prototype ?
-        Reflect.get(prototype, property, node) :
-        node[property];
-};
 
 /**
  * Determines whether an element is a component.

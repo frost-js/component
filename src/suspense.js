@@ -1,4 +1,4 @@
-import { bindTemplate } from './bind.js';
+import { bindTemplate } from './blocks.js';
 import Component from './component.js';
 import { callDomMethod, getDomProperty, waitForChildren } from './helpers.js';
 

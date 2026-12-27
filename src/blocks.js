@@ -1,6 +1,6 @@
 /** @import { default as Component } from './component.js'; */
 
-import { bind } from './bind.js';
+import { bind, templateBindings } from './bind.js';
 import DomRegion from './dom-region.js';
 import EffectScope from './effect-scope.js';
 import { evaluator } from './evaluator.js';
@@ -22,6 +22,31 @@ import { setInitialState } from './state.js';
  * @property {Comment} start The start marker for the loop block.
  * @property {Comment} end The end marker for the loop block.
  */
+
+/**
+ * Renders a template using the component and effect scope that declared it.
+ * @param {Component} component The component to use when the template has no binding owner.
+ * @param {HTMLTemplateElement} template The template to render.
+ * @returns {() => void} Stops the rendered template's bindings.
+ */
+export function bindTemplate(component, template) {
+    const binding = templateBindings.get(template) || { component, scope: EffectScope.get(component) };
+    const fragment = callDomMethod(getDomProperty(template, 'content'), 'cloneNode', true);
+    let dispose = () => { };
+
+    binding.scope.run(() => {
+        const [conditionals, loops] = parseBlocks(fragment);
+
+        dispose = EffectScope.collect(binding.component, () => {
+            bind(binding.component, fragment);
+            processConditionals(binding.component, conditionals);
+            processLoops(binding.component, loops);
+        });
+    });
+
+    callDomMethod(template, 'replaceWith', fragment);
+    return dispose;
+}
 
 /**
  * Parses top-level conditional and loop blocks from an element subtree.

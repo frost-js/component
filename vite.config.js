@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
             minify: false,
             outDir: 'dist',
             rolldownOptions: {
-                external: isUmd ? [] : ['@fr0st/state'],
+                external: isUmd ? [] : ['@fr0st/core', '@fr0st/state'],
                 output: isUmd ? [
                     {
                         entryFileNames: 'frost-component.js',

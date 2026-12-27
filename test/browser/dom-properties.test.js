@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { expect, test } from '#test';
 import { attachMethod, defineComponent, mockComponents } from '../support/utils.js';
 
-const helpersSource = fs.readFileSync('src/helpers.js', 'utf8');
+const coreSource = fs.readFileSync(new URL(import.meta.resolve('@fr0st/core')), 'utf8');
 
 test.describe('DOM prototype access', () => {
     test('bypasses DOM own properties and preserves ordinary values and receivers', async ({ page }) => {
@@ -44,7 +44,7 @@ test.describe('DOM prototype access', () => {
                 foreign: getDomProperty(foreignForm, 'localName'),
                 foreignAttribute: callDomMethod(foreignForm, 'getAttribute', 'data-value'),
             };
-        }, helpersSource);
+        }, coreSource);
 
         expect(result).toEqual({
             element: 'div', attribute: 'native', ordinary: 3, method: 5, dictionary: 4,

@@ -41,12 +41,13 @@ Component.bootstrap({ baseUrl: '/components', extension: 'html' });
 
 ### Browser (ESM)
 
-The ESM bundle imports `@fr0st/state`. Map that dependency when loading the bundle directly in a browser:
+The ESM bundle imports `@fr0st/core` and `@fr0st/state`. Map both dependencies when loading the bundle directly in a browser:
 
 ```html
 <script type="importmap">
 {
     "imports": {
+        "@fr0st/core": "https://cdn.jsdelivr.net/npm/@fr0st/core@4/dist/frost-core.esm.min.js",
         "@fr0st/state": "https://cdn.jsdelivr.net/npm/@fr0st/state@1/dist/frost-state.esm.min.js"
     }
 }
@@ -71,7 +72,7 @@ Load the bundle from your own copy or a CDN:
 </script>
 ```
 
-The UMD bundle includes `@fr0st/state` and exposes `globalThis.Component`. Call `Component.bootstrap(...)` to start the runtime and register built-ins such as `x-suspense`.
+The UMD bundle includes `@fr0st/core` and `@fr0st/state` and exposes `globalThis.Component`. Call `Component.bootstrap(...)` to start the runtime and register built-ins such as `x-suspense`.
 
 Import JavaScript from the package root for the public API. It resolves to the prebuilt ESM bundle. You can also import published files under `dist/` and `src/` directly. Internal source paths may change between releases.
 

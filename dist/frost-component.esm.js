@@ -1,257 +1,5 @@
 import { StateStore, useEffect, useState } from "@fr0st/state";
-
-// src/helpers.js
-/** @import { default as Component } from './component.js'; */
-/** The component that owns a rendered DOM element. */
-var componentSymbol = Symbol("component");
-/**
-* Calls a DOM method without named-property collisions, preserving the receiver.
-* @param {*} node The node or ordinary value.
-* @param {string|symbol} method The method to call.
-* @param {...*} args The arguments to pass.
-* @returns {*} The method's return value.
-*/
-var callDomMethod = (node, method, ...args) => Reflect.apply(getDomProperty(node, method), node, args);
-/**
-* Finds child components and the DOM subtrees that can change their membership.
-* @param {Component} component The root component.
-* @param {Element} element The element to scan.
-* @returns {{ children: Component[], targets: Set<Element> }} The child components and observation targets.
-*/
-function findChildren(component, element) {
-	const children = [];
-	const targets = /* @__PURE__ */ new Set([element]);
-	if (component.renderRoot instanceof ShadowRoot) targets.add(component);
-	const visit = (element) => {
-		if (element[componentSymbol] && element[componentSymbol] !== component) children.push(element[componentSymbol]);
-		else if (isComponent(getDomProperty(element, "localName"))) children.push(element);
-		else if (element instanceof HTMLSlotElement) for (const child of callDomMethod(element, "assignedElements", { flatten: true })) {
-			targets.add(child);
-			visit(child);
-		}
-		else for (const child of getDomProperty(element, "children")) visit(child);
-	};
-	visit(element);
-	return {
-		children,
-		targets
-	};
-}
-/**
-* Finds the components represented by a public DOM element.
-* @param {Element} element The public element to inspect.
-* @returns {Component[]} The components represented by the element, from inner to outer.
-*/
-function findComponentChain(element) {
-	let component = isComponent(getDomProperty(element, "localName")) && element.initialized && element.renderRoot instanceof ShadowRoot ? element : element[componentSymbol];
-	if (component?.element !== element) return [];
-	const owners = [];
-	while (component) {
-		owners.push(component);
-		component = component[componentSymbol];
-	}
-	return owners;
-}
-/**
-* Finds the parent component of a component.
-* @param {Component} component The component to resolve.
-* @returns {Component|null} The parent component, or `null` if none exists.
-*/
-function findParent(component) {
-	if (component[componentSymbol]) {
-		let parentComponent = component[componentSymbol];
-		while (parentComponent[componentSymbol]) parentComponent = parentComponent[componentSymbol];
-		return parentComponent;
-	}
-	const baseNode = component.initialized ? component.element : component;
-	let parent = getDomProperty(baseNode, "parentNode");
-	while (parent) {
-		if (parent[componentSymbol]) return parent[componentSymbol];
-		const nodeType = getDomProperty(parent, "nodeType");
-		const host = nodeType === Node.DOCUMENT_FRAGMENT_NODE ? getDomProperty(parent, "host") : null;
-		if (host) {
-			parent = host;
-			continue;
-		}
-		if (nodeType === Node.ELEMENT_NODE && isComponent(getDomProperty(parent, "localName"))) return parent;
-		parent = getDomProperty(parent, "parentNode");
-	}
-	return null;
-}
-/**
-* Finds the object in a prototype chain that owns a property.
-* @param {object|null|undefined} target The object to inspect.
-* @param {string} property The property name to resolve.
-* @param {object} [options] The lookup options.
-* @param {boolean} [options.includeSelf=true] Whether to start on the target itself.
-* @param {object|null} [options.stopAt=Object.prototype] The prototype at which to stop searching.
-* @returns {object|null} The owning object, or `null` if the property was not found before `stopAt`.
-*/
-function findPropertyOwner(target, property, { includeSelf = true, stopAt = Object.prototype } = {}) {
-	let owner = includeSelf ? target : Object.getPrototypeOf(target);
-	while (owner && owner !== stopAt) {
-		if (Object.prototype.hasOwnProperty.call(owner, property)) return owner;
-		owner = Object.getPrototypeOf(owner);
-	}
-	return null;
-}
-/**
-* Flattens a node list into a list of element nodes and their descendants.
-* @param {Iterable<Node>} nodes The nodes to flatten.
-* @returns {Element[]} The flattened element list.
-*/
-function flattenElements(nodes) {
-	return [...nodes].flatMap((node) => getDomProperty(node, "nodeType") === Node.ELEMENT_NODE ? [node, ...callDomMethod(node, "querySelectorAll", "*")] : []);
-}
-/**
-* Reads a DOM prototype property without named-property collisions, or an ordinary property for non-DOM values.
-* @param {*} node The node or ordinary value.
-* @param {string|symbol} property The property to read.
-* @returns {*} The property value.
-*/
-var getDomProperty = (node, property) => {
-	const prototype = Object.getPrototypeOf(node);
-	return prototype && "nodeType" in prototype ? Reflect.get(prototype, property, node) : node[property];
-};
-/**
-* Determines whether an element is a component.
-* @param {string} tagName The normalized element tag name.
-* @returns {boolean} True when the tag name represents a component.
-*/
-function isComponent(tagName) {
-	return tagName.startsWith("x-");
-}
-/**
-* Determines whether a value is null or undefined.
-* @param {*} value The value to check.
-* @returns {boolean} True when the value is null or undefined.
-*/
-function isEmpty(value) {
-	return value === null || value === void 0;
-}
-/**
-* Determines whether a value is a plain object.
-* @param {*} value The value to check.
-* @returns {boolean} True when the value is a plain object.
-*/
-function isPlainObject(value) {
-	return value?.constructor === Object;
-}
-/**
-* Advances a TreeWalker to the next sibling outside the current subtree.
-* @param {TreeWalker} walker The TreeWalker instance to advance.
-* @returns {Node|null} The next node after the subtree, or null if none exists.
-*/
-function skipSubtree(walker) {
-	if (walker.nextSibling()) return walker.currentNode;
-	while (walker.parentNode()) if (walker.nextSibling()) return walker.currentNode;
-	return null;
-}
-/**
-* Waits for pending child components to load or be removed.
-* @param {Component} component The root component.
-* @param {Element} [element=component.rootElement] The element containing the children.
-* @returns {Promise<void>} A promise that resolves when no pending children remain.
-*/
-function waitForChildren(component, element = component.rootElement) {
-	let pendingChildren = findChildren(component, element).children.filter((child) => !child.loaded);
-	if (!pendingChildren.length) return Promise.resolve();
-	return new Promise((resolve) => {
-		const check = () => {
-			const { children, targets } = findChildren(component, element);
-			pendingChildren = pendingChildren.filter((child) => {
-				if (child.loaded) return false;
-				if (children.includes(child)) return true;
-				callDomMethod(child, "removeEventListener", "loaded", check);
-				return false;
-			});
-			for (const child of children) if (!child.loaded && !pendingChildren.includes(child)) {
-				pendingChildren.push(child);
-				callDomMethod(child, "addEventListener", "loaded", check, { once: true });
-			}
-			observer.disconnect();
-			if (pendingChildren.length) {
-				for (const target of targets) observer.observe(target, {
-					childList: true,
-					subtree: true
-				});
-				return;
-			}
-			callDomMethod(element, "removeEventListener", "slotchange", check);
-			resolve();
-		};
-		const observer = new MutationObserver(check);
-		callDomMethod(element, "addEventListener", "slotchange", check);
-		for (const child of pendingChildren) callDomMethod(child, "addEventListener", "loaded", check, { once: true });
-		check();
-	});
-}
-
-// src/dom-region.js
-/**
-* Keeps a group of DOM nodes between stable comment markers.
-*/
-var DomRegion = class {
-	#fragment;
-	/**
-	* Creates a region without moving its content.
-	* @param {Comment} start The start marker.
-	* @param {Comment} end The end marker.
-	*/
-	constructor(start, end) {
-		this.start = start;
-		this.end = end;
-	}
-	/**
-	* Detaches the content while leaving the markers in place.
-	*/
-	hide() {
-		this.#fragment ??= callDomMethod(document, "createDocumentFragment");
-		let node;
-		while ((node = getDomProperty(this.start, "nextSibling")) !== this.end) callDomMethod(this.#fragment, "appendChild", node);
-	}
-	/**
-	* Moves the whole region, including its markers, before a sibling.
-	* @param {Node} node The node to insert before.
-	*/
-	moveBefore(node) {
-		if (node === this.start || getDomProperty(this.end, "nextSibling") === node) return;
-		const parent = getDomProperty(node, "parentNode");
-		if (getDomProperty(this.start, "parentNode") !== parent || typeof getDomProperty(parent, "moveBefore") !== "function") {
-			callDomMethod(node, "before", this.#getRange().extractContents());
-			return;
-		}
-		let current = this.start;
-		while (current !== this.end) {
-			const next = getDomProperty(current, "nextSibling");
-			callDomMethod(parent, "moveBefore", current, node);
-			current = next;
-		}
-		callDomMethod(parent, "moveBefore", this.end, node);
-	}
-	/**
-	* Removes the whole region, including its markers.
-	*/
-	remove() {
-		this.#getRange().deleteContents();
-	}
-	/**
-	* Restores hidden content without moving content that is already shown.
-	*/
-	show() {
-		if (this.#fragment && callDomMethod(this.#fragment, "hasChildNodes")) callDomMethod(this.end, "before", this.#fragment);
-	}
-	/**
-	* Gets a range covering the current content and both markers.
-	* @returns {Range} The region's current DOM range.
-	*/
-	#getRange() {
-		const range = callDomMethod(document, "createRange");
-		range.setStartBefore(this.start);
-		range.setEndAfter(this.end);
-		return range;
-	}
-};
+import { callDomMethod, getDomProperty } from "@fr0st/core";
 
 // src/effect-scope.js
 /** @import { default as Component } from './component.js'; */
@@ -348,6 +96,175 @@ var EffectScope = class {
 		}
 	}
 };
+
+// src/helpers.js
+/** @import { default as Component } from './component.js'; */
+/** The component that owns a rendered DOM element. */
+var componentSymbol = Symbol("component");
+/**
+* Finds child components and the DOM subtrees that can change their membership.
+* @param {Component} component The root component.
+* @param {Element} element The element to scan.
+* @returns {{ children: Component[], targets: Set<Element> }} The child components and observation targets.
+*/
+function findChildren(component, element) {
+	const children = [];
+	const targets = /* @__PURE__ */ new Set([element]);
+	if (component.renderRoot instanceof ShadowRoot) targets.add(component);
+	const visit = (element) => {
+		if (element[componentSymbol] && element[componentSymbol] !== component) children.push(element[componentSymbol]);
+		else if (isComponent(getDomProperty(element, "localName"))) children.push(element);
+		else if (element instanceof HTMLSlotElement) for (const child of callDomMethod(element, "assignedElements", { flatten: true })) {
+			targets.add(child);
+			visit(child);
+		}
+		else for (const child of getDomProperty(element, "children")) visit(child);
+	};
+	visit(element);
+	return {
+		children,
+		targets
+	};
+}
+/**
+* Finds the components represented by a public DOM element.
+* @param {Element} element The public element to inspect.
+* @returns {Component[]} The components represented by the element, from inner to outer.
+*/
+function findComponentChain(element) {
+	let component = isComponent(getDomProperty(element, "localName")) && element.initialized && element.renderRoot instanceof ShadowRoot ? element : element[componentSymbol];
+	if (component?.element !== element) return [];
+	const owners = [];
+	while (component) {
+		owners.push(component);
+		component = component[componentSymbol];
+	}
+	return owners;
+}
+/**
+* Finds the parent component of a component.
+* @param {Component} component The component to resolve.
+* @returns {Component|null} The parent component, or `null` if none exists.
+*/
+function findParent(component) {
+	if (component[componentSymbol]) {
+		let parentComponent = component[componentSymbol];
+		while (parentComponent[componentSymbol]) parentComponent = parentComponent[componentSymbol];
+		return parentComponent;
+	}
+	const baseNode = component.initialized ? component.element : component;
+	let parent = getDomProperty(baseNode, "parentNode");
+	while (parent) {
+		if (parent[componentSymbol]) return parent[componentSymbol];
+		const nodeType = getDomProperty(parent, "nodeType");
+		const host = nodeType === Node.DOCUMENT_FRAGMENT_NODE ? getDomProperty(parent, "host") : null;
+		if (host) {
+			parent = host;
+			continue;
+		}
+		if (nodeType === Node.ELEMENT_NODE && isComponent(getDomProperty(parent, "localName"))) return parent;
+		parent = getDomProperty(parent, "parentNode");
+	}
+	return null;
+}
+/**
+* Finds the object in a prototype chain that owns a property.
+* @param {object|null|undefined} target The object to inspect.
+* @param {string} property The property name to resolve.
+* @param {object} [options] The lookup options.
+* @param {boolean} [options.includeSelf=true] Whether to start on the target itself.
+* @param {object|null} [options.stopAt=Object.prototype] The prototype at which to stop searching.
+* @returns {object|null} The owning object, or `null` if the property was not found before `stopAt`.
+*/
+function findPropertyOwner(target, property, { includeSelf = true, stopAt = Object.prototype } = {}) {
+	let owner = includeSelf ? target : Object.getPrototypeOf(target);
+	while (owner && owner !== stopAt) {
+		if (Object.prototype.hasOwnProperty.call(owner, property)) return owner;
+		owner = Object.getPrototypeOf(owner);
+	}
+	return null;
+}
+/**
+* Flattens a node list into a list of element nodes and their descendants.
+* @param {Iterable<Node>} nodes The nodes to flatten.
+* @returns {Element[]} The flattened element list.
+*/
+function flattenElements(nodes) {
+	return [...nodes].flatMap((node) => getDomProperty(node, "nodeType") === Node.ELEMENT_NODE ? [node, ...callDomMethod(node, "querySelectorAll", "*")] : []);
+}
+/**
+* Determines whether an element is a component.
+* @param {string} tagName The normalized element tag name.
+* @returns {boolean} True when the tag name represents a component.
+*/
+function isComponent(tagName) {
+	return tagName.startsWith("x-");
+}
+/**
+* Determines whether a value is null or undefined.
+* @param {*} value The value to check.
+* @returns {boolean} True when the value is null or undefined.
+*/
+function isEmpty(value) {
+	return value === null || value === void 0;
+}
+/**
+* Determines whether a value is a plain object.
+* @param {*} value The value to check.
+* @returns {boolean} True when the value is a plain object.
+*/
+function isPlainObject(value) {
+	return value?.constructor === Object;
+}
+/**
+* Advances a TreeWalker to the next sibling outside the current subtree.
+* @param {TreeWalker} walker The TreeWalker instance to advance.
+* @returns {Node|null} The next node after the subtree, or null if none exists.
+*/
+function skipSubtree(walker) {
+	if (walker.nextSibling()) return walker.currentNode;
+	while (walker.parentNode()) if (walker.nextSibling()) return walker.currentNode;
+	return null;
+}
+/**
+* Waits for pending child components to load or be removed.
+* @param {Component} component The root component.
+* @param {Element} [element=component.rootElement] The element containing the children.
+* @returns {Promise<void>} A promise that resolves when no pending children remain.
+*/
+function waitForChildren(component, element = component.rootElement) {
+	let pendingChildren = findChildren(component, element).children.filter((child) => !child.loaded);
+	if (!pendingChildren.length) return Promise.resolve();
+	return new Promise((resolve) => {
+		const check = () => {
+			const { children, targets } = findChildren(component, element);
+			pendingChildren = pendingChildren.filter((child) => {
+				if (child.loaded) return false;
+				if (children.includes(child)) return true;
+				callDomMethod(child, "removeEventListener", "loaded", check);
+				return false;
+			});
+			for (const child of children) if (!child.loaded && !pendingChildren.includes(child)) {
+				pendingChildren.push(child);
+				callDomMethod(child, "addEventListener", "loaded", check, { once: true });
+			}
+			observer.disconnect();
+			if (pendingChildren.length) {
+				for (const target of targets) observer.observe(target, {
+					childList: true,
+					subtree: true
+				});
+				return;
+			}
+			callDomMethod(element, "removeEventListener", "slotchange", check);
+			resolve();
+		};
+		const observer = new MutationObserver(check);
+		callDomMethod(element, "addEventListener", "slotchange", check);
+		for (const child of pendingChildren) callDomMethod(child, "addEventListener", "loaded", check, { once: true });
+		check();
+	});
+}
 
 // src/evaluator.js
 /** @import { default as Component } from './component.js'; */
@@ -463,237 +380,6 @@ function parseState(component) {
 	if (initialState) component.state.set(initialState);
 }
 
-// src/blocks.js
-/** @import { default as Component } from './component.js'; */
-/**
-* @typedef {object} ConditionalCase
-* @property {string} condition The condition expression for the case.
-* @property {Element} element The template element for the case.
-* @property {DomRegion} region The case's DOM boundaries and retained content.
-*/
-/**
-* @typedef {object} LoopBlock
-* @property {string} iterable The expression that resolves to the loop items.
-* @property {string} identifier The property name used as the item key.
-* @property {Element} element The component template cloned for each item.
-* @property {Comment} start The start marker for the loop block.
-* @property {Comment} end The end marker for the loop block.
-*/
-/**
-* Parses top-level conditional and loop blocks from an element subtree.
-* @param {Element|DocumentFragment|Comment} element The root element, template content, or fallback start marker to parse.
-* @param {ConditionalCase[][]} [conditionals=[]] The collected conditional blocks.
-* @param {LoopBlock[]} [loops=[]] The collected loop blocks.
-* @returns {[ConditionalCase[][], LoopBlock[]]} The collected conditionals and loops.
-*/
-function parseBlocks(element, conditionals = [], loops = []) {
-	const end = getDomProperty(element, "nodeType") === Node.COMMENT_NODE ? element.fallback.end : null;
-	const walker = callDomMethod(document, "createTreeWalker", end ? getDomProperty(element, "parentNode") : element, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT, { acceptNode(node) {
-		if (getDomProperty(node, "nodeType") === Node.COMMENT_NODE) return node === end || node.fallback ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
-		if (callDomMethod(node, "hasAttribute", "x:else") || callDomMethod(node, "hasAttribute", "x:else-if")) return NodeFilter.FILTER_REJECT;
-		return callDomMethod(node, "hasAttribute", "x:if") || callDomMethod(node, "hasAttribute", "x:each") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
-	} });
-	const nodes = [];
-	walker.currentNode = element;
-	let node = walker.nextNode();
-	while (node && node !== end) if (getDomProperty(node, "nodeType") === Node.COMMENT_NODE) {
-		walker.currentNode = node.fallback.end;
-		node = walker.nextNode();
-	} else {
-		nodes.push(node);
-		node = skipSubtree(walker);
-	}
-	for (const node of nodes) {
-		const hasConditional = callDomMethod(node, "hasAttribute", "x:if");
-		const hasLoop = callDomMethod(node, "hasAttribute", "x:each");
-		if (hasConditional && hasLoop) throw new Error("Conditional elements cannot be looped");
-		if (hasConditional) conditionals.push(parseConditional(node));
-		else if (hasLoop) loops.push(parseLoop(node));
-	}
-	return [conditionals, loops];
-}
-/**
-* Parses a conditional element.
-* @param {Element} element The element to parse.
-* @returns {ConditionalCase[]} The conditional cases for the element.
-*/
-function parseConditional(element) {
-	const condition = callDomMethod(element, "getAttribute", "x:if");
-	callDomMethod(element, "removeAttribute", "x:if");
-	const start = callDomMethod(document, "createComment", `if[${condition}]`);
-	const end = callDomMethod(document, "createComment", `/if[${condition}]`);
-	callDomMethod(element, "before", start);
-	callDomMethod(element, "after", end);
-	const cases = [];
-	cases.push({
-		condition,
-		element,
-		start,
-		end
-	});
-	let next = element;
-	while (next = getDomProperty(next, "nextElementSibling")) {
-		if (callDomMethod(next, "hasAttribute", "x:else-if")) {
-			const condition = callDomMethod(next, "getAttribute", "x:else-if");
-			callDomMethod(next, "removeAttribute", "x:else-if");
-			const start = callDomMethod(document, "createComment", `else-if[${condition}]`);
-			const end = callDomMethod(document, "createComment", `/else-if[${condition}]`);
-			callDomMethod(next, "before", start);
-			callDomMethod(next, "after", end);
-			cases.push({
-				condition,
-				element: next,
-				start,
-				end
-			});
-			continue;
-		}
-		if (callDomMethod(next, "hasAttribute", "x:else")) {
-			callDomMethod(next, "removeAttribute", "x:else");
-			const start = callDomMethod(document, "createComment", `else`);
-			const end = callDomMethod(document, "createComment", `/else`);
-			callDomMethod(next, "before", start);
-			callDomMethod(next, "after", end);
-			cases.push({
-				condition: "{true}",
-				element: next,
-				start,
-				end
-			});
-		}
-		break;
-	}
-	return cases.map(({ condition, element, start, end }) => {
-		start.slot = callDomMethod(element, "getAttribute", "slot") || "";
-		end.slot = start.slot;
-		const region = new DomRegion(start, end);
-		region.hide();
-		return {
-			condition,
-			element,
-			region
-		};
-	});
-}
-/**
-* Parses a loop element.
-* @param {Element} element The element to parse as a loop block.
-* @returns {LoopBlock} The parsed loop metadata.
-*/
-function parseLoop(element) {
-	if (!isComponent(getDomProperty(element, "localName"))) throw new Error("Loop elements must be components");
-	const iterable = callDomMethod(element, "getAttribute", "x:each") || "items";
-	const identifier = callDomMethod(element, "getAttribute", "x:id") || "id";
-	callDomMethod(element, "removeAttribute", "x:each");
-	callDomMethod(element, "removeAttribute", "x:id");
-	const start = callDomMethod(document, "createComment", `each[${iterable}]`);
-	const end = callDomMethod(document, "createComment", `/each[${iterable}]`);
-	start.slot = callDomMethod(element, "getAttribute", "slot") || "";
-	end.slot = start.slot;
-	const parent = getDomProperty(element, "parentNode");
-	callDomMethod(parent, "insertBefore", start, element);
-	callDomMethod(parent, "insertBefore", end, element);
-	callDomMethod(element, "remove");
-	return {
-		iterable,
-		identifier,
-		element,
-		start,
-		end
-	};
-}
-/**
-* Processes conditional elements.
-* @param {Component} component The component that owns the conditionals.
-* @param {ConditionalCase[][]} conditionals The conditional cases to evaluate.
-*/
-function processConditionals(component, conditionals) {
-	for (const cases of conditionals) {
-		const conditions = [];
-		for (const { condition, element, region } of cases) conditions.push({
-			attached: false,
-			callback: evaluator(component, condition, ["conditional"]),
-			element,
-			region
-		});
-		const getActiveCondition = () => conditions.find((condition) => condition.callback());
-		component.effect(() => {
-			const activeCondition = getActiveCondition();
-			for (const condition of conditions) if (condition === activeCondition) {
-				if (!condition.attached) {
-					const [nestedConditionals, nestedLoops] = parseBlocks(condition.element);
-					EffectScope.collect(component, () => {
-						bind(component, condition.element);
-						processConditionals(component, nestedConditionals);
-						processLoops(component, nestedLoops);
-					}, () => condition === getActiveCondition());
-					condition.attached = true;
-				}
-				condition.region.show();
-			} else condition.region.hide();
-		});
-	}
-}
-/**
-* Processes loop elements.
-* @param {Component} component The component that owns the loops.
-* @param {LoopBlock[]} loops The loop descriptors to render.
-*/
-function processLoops(component, loops) {
-	for (const { iterable, identifier, element, start, end } of loops) {
-		let loopRecords = /* @__PURE__ */ new Map();
-		const callback = evaluator(component, iterable, ["loop"], []);
-		component.effect(() => {
-			const items = callback();
-			if (!Array.isArray(items)) throw new Error(`Iterable "${iterable}" must be an array`);
-			const previousRecords = loopRecords;
-			loopRecords = /* @__PURE__ */ new Map();
-			let previousNode = start;
-			for (const item of items) {
-				if (!(identifier in item)) throw new Error(`Item in "${iterable}" must have a "${identifier}" property`);
-				const id = item[identifier];
-				if (loopRecords.has(id)) throw new Error(`Duplicate identifier "${id}" in "${iterable}"`);
-				let record = previousRecords.get(id);
-				if (record) {
-					const loopComponent = record.component;
-					const state = { ...item };
-					for (const key of record.stateKeys) if (!Object.hasOwn(item, key)) state[key] = void 0;
-					if (loopComponent.initialized) loopComponent.state.set(state);
-					else setInitialState(loopComponent, state);
-				} else {
-					const loopComponent = callDomMethod(element, "cloneNode", true);
-					setInitialState(loopComponent, item);
-					const [nestedConditionals, nestedLoops] = parseBlocks(loopComponent);
-					const dispose = EffectScope.collect(component, () => {
-						bind(component, loopComponent);
-						processConditionals(component, nestedConditionals);
-						processLoops(component, nestedLoops);
-					});
-					const region = new DomRegion(callDomMethod(document, "createComment", "item"), callDomMethod(document, "createComment", "/item"));
-					region.start.slot = start.slot;
-					region.end.slot = end.slot;
-					const fragment = callDomMethod(document, "createDocumentFragment");
-					callDomMethod(fragment, "append", region.start, loopComponent, region.end);
-					record = {
-						component: loopComponent,
-						dispose,
-						region
-					};
-				}
-				record.region.moveBefore(getDomProperty(previousNode, "nextSibling"));
-				previousNode = record.region.end;
-				record.stateKeys = Object.keys(item);
-				loopRecords.set(id, record);
-			}
-			for (const [id, record] of previousRecords) {
-				if (loopRecords.has(id)) continue;
-				record.dispose();
-				record.region.remove();
-			}
-		});
-	}
-}
-
 // src/bind.js
 /** @import { default as Component } from './component.js'; */
 /**
@@ -786,30 +472,6 @@ function bind(component, element) {
 		}
 		node = walker.nextNode();
 	}
-}
-/**
-* Renders a template using the component and effect scope that declared it.
-* @param {Component} component The component to use when the template has no binding owner.
-* @param {HTMLTemplateElement} template The template to render.
-* @returns {() => void} Stops the rendered template's bindings.
-*/
-function bindTemplate(component, template) {
-	const binding = templateBindings.get(template) || {
-		component,
-		scope: EffectScope.get(component)
-	};
-	const fragment = callDomMethod(getDomProperty(template, "content"), "cloneNode", true);
-	let dispose = () => {};
-	binding.scope.run(() => {
-		const [conditionals, loops] = parseBlocks(fragment);
-		dispose = EffectScope.collect(binding.component, () => {
-			bind(binding.component, fragment);
-			processConditionals(binding.component, conditionals);
-			processLoops(binding.component, loops);
-		});
-	});
-	callDomMethod(template, "replaceWith", fragment);
-	return dispose;
 }
 /**
 * Binds a dynamic attribute to a component.
@@ -1120,6 +782,327 @@ function bindText(component, node) {
 	component.effect(() => {
 		node.textContent = parts.map((part) => typeof part === "string" ? part : part()).join("");
 	});
+}
+
+// src/dom-region.js
+/**
+* Keeps a group of DOM nodes between stable comment markers.
+*/
+var DomRegion = class {
+	#fragment;
+	/**
+	* Creates a region without moving its content.
+	* @param {Comment} start The start marker.
+	* @param {Comment} end The end marker.
+	*/
+	constructor(start, end) {
+		this.start = start;
+		this.end = end;
+	}
+	/**
+	* Detaches the content while leaving the markers in place.
+	*/
+	hide() {
+		this.#fragment ??= callDomMethod(document, "createDocumentFragment");
+		let node;
+		while ((node = getDomProperty(this.start, "nextSibling")) !== this.end) callDomMethod(this.#fragment, "appendChild", node);
+	}
+	/**
+	* Moves the whole region, including its markers, before a sibling.
+	* @param {Node} node The node to insert before.
+	*/
+	moveBefore(node) {
+		if (node === this.start || getDomProperty(this.end, "nextSibling") === node) return;
+		const parent = getDomProperty(node, "parentNode");
+		if (getDomProperty(this.start, "parentNode") !== parent || typeof getDomProperty(parent, "moveBefore") !== "function") {
+			callDomMethod(node, "before", this.#getRange().extractContents());
+			return;
+		}
+		let current = this.start;
+		while (current !== this.end) {
+			const next = getDomProperty(current, "nextSibling");
+			callDomMethod(parent, "moveBefore", current, node);
+			current = next;
+		}
+		callDomMethod(parent, "moveBefore", this.end, node);
+	}
+	/**
+	* Removes the whole region, including its markers.
+	*/
+	remove() {
+		this.#getRange().deleteContents();
+	}
+	/**
+	* Restores hidden content without moving content that is already shown.
+	*/
+	show() {
+		if (this.#fragment && callDomMethod(this.#fragment, "hasChildNodes")) callDomMethod(this.end, "before", this.#fragment);
+	}
+	/**
+	* Gets a range covering the current content and both markers.
+	* @returns {Range} The region's current DOM range.
+	*/
+	#getRange() {
+		const range = callDomMethod(document, "createRange");
+		range.setStartBefore(this.start);
+		range.setEndAfter(this.end);
+		return range;
+	}
+};
+
+// src/blocks.js
+/** @import { default as Component } from './component.js'; */
+/**
+* @typedef {object} ConditionalCase
+* @property {string} condition The condition expression for the case.
+* @property {Element} element The template element for the case.
+* @property {DomRegion} region The case's DOM boundaries and retained content.
+*/
+/**
+* @typedef {object} LoopBlock
+* @property {string} iterable The expression that resolves to the loop items.
+* @property {string} identifier The property name used as the item key.
+* @property {Element} element The component template cloned for each item.
+* @property {Comment} start The start marker for the loop block.
+* @property {Comment} end The end marker for the loop block.
+*/
+/**
+* Renders a template using the component and effect scope that declared it.
+* @param {Component} component The component to use when the template has no binding owner.
+* @param {HTMLTemplateElement} template The template to render.
+* @returns {() => void} Stops the rendered template's bindings.
+*/
+function bindTemplate(component, template) {
+	const binding = templateBindings.get(template) || {
+		component,
+		scope: EffectScope.get(component)
+	};
+	const fragment = callDomMethod(getDomProperty(template, "content"), "cloneNode", true);
+	let dispose = () => {};
+	binding.scope.run(() => {
+		const [conditionals, loops] = parseBlocks(fragment);
+		dispose = EffectScope.collect(binding.component, () => {
+			bind(binding.component, fragment);
+			processConditionals(binding.component, conditionals);
+			processLoops(binding.component, loops);
+		});
+	});
+	callDomMethod(template, "replaceWith", fragment);
+	return dispose;
+}
+/**
+* Parses top-level conditional and loop blocks from an element subtree.
+* @param {Element|DocumentFragment|Comment} element The root element, template content, or fallback start marker to parse.
+* @param {ConditionalCase[][]} [conditionals=[]] The collected conditional blocks.
+* @param {LoopBlock[]} [loops=[]] The collected loop blocks.
+* @returns {[ConditionalCase[][], LoopBlock[]]} The collected conditionals and loops.
+*/
+function parseBlocks(element, conditionals = [], loops = []) {
+	const end = getDomProperty(element, "nodeType") === Node.COMMENT_NODE ? element.fallback.end : null;
+	const walker = callDomMethod(document, "createTreeWalker", end ? getDomProperty(element, "parentNode") : element, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT, { acceptNode(node) {
+		if (getDomProperty(node, "nodeType") === Node.COMMENT_NODE) return node === end || node.fallback ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+		if (callDomMethod(node, "hasAttribute", "x:else") || callDomMethod(node, "hasAttribute", "x:else-if")) return NodeFilter.FILTER_REJECT;
+		return callDomMethod(node, "hasAttribute", "x:if") || callDomMethod(node, "hasAttribute", "x:each") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+	} });
+	const nodes = [];
+	walker.currentNode = element;
+	let node = walker.nextNode();
+	while (node && node !== end) if (getDomProperty(node, "nodeType") === Node.COMMENT_NODE) {
+		walker.currentNode = node.fallback.end;
+		node = walker.nextNode();
+	} else {
+		nodes.push(node);
+		node = skipSubtree(walker);
+	}
+	for (const node of nodes) {
+		const hasConditional = callDomMethod(node, "hasAttribute", "x:if");
+		const hasLoop = callDomMethod(node, "hasAttribute", "x:each");
+		if (hasConditional && hasLoop) throw new Error("Conditional elements cannot be looped");
+		if (hasConditional) conditionals.push(parseConditional(node));
+		else if (hasLoop) loops.push(parseLoop(node));
+	}
+	return [conditionals, loops];
+}
+/**
+* Parses a conditional element.
+* @param {Element} element The element to parse.
+* @returns {ConditionalCase[]} The conditional cases for the element.
+*/
+function parseConditional(element) {
+	const condition = callDomMethod(element, "getAttribute", "x:if");
+	callDomMethod(element, "removeAttribute", "x:if");
+	const start = callDomMethod(document, "createComment", `if[${condition}]`);
+	const end = callDomMethod(document, "createComment", `/if[${condition}]`);
+	callDomMethod(element, "before", start);
+	callDomMethod(element, "after", end);
+	const cases = [];
+	cases.push({
+		condition,
+		element,
+		start,
+		end
+	});
+	let next = element;
+	while (next = getDomProperty(next, "nextElementSibling")) {
+		if (callDomMethod(next, "hasAttribute", "x:else-if")) {
+			const condition = callDomMethod(next, "getAttribute", "x:else-if");
+			callDomMethod(next, "removeAttribute", "x:else-if");
+			const start = callDomMethod(document, "createComment", `else-if[${condition}]`);
+			const end = callDomMethod(document, "createComment", `/else-if[${condition}]`);
+			callDomMethod(next, "before", start);
+			callDomMethod(next, "after", end);
+			cases.push({
+				condition,
+				element: next,
+				start,
+				end
+			});
+			continue;
+		}
+		if (callDomMethod(next, "hasAttribute", "x:else")) {
+			callDomMethod(next, "removeAttribute", "x:else");
+			const start = callDomMethod(document, "createComment", `else`);
+			const end = callDomMethod(document, "createComment", `/else`);
+			callDomMethod(next, "before", start);
+			callDomMethod(next, "after", end);
+			cases.push({
+				condition: "{true}",
+				element: next,
+				start,
+				end
+			});
+		}
+		break;
+	}
+	return cases.map(({ condition, element, start, end }) => {
+		start.slot = callDomMethod(element, "getAttribute", "slot") || "";
+		end.slot = start.slot;
+		const region = new DomRegion(start, end);
+		region.hide();
+		return {
+			condition,
+			element,
+			region
+		};
+	});
+}
+/**
+* Parses a loop element.
+* @param {Element} element The element to parse as a loop block.
+* @returns {LoopBlock} The parsed loop metadata.
+*/
+function parseLoop(element) {
+	if (!isComponent(getDomProperty(element, "localName"))) throw new Error("Loop elements must be components");
+	const iterable = callDomMethod(element, "getAttribute", "x:each") || "items";
+	const identifier = callDomMethod(element, "getAttribute", "x:id") || "id";
+	callDomMethod(element, "removeAttribute", "x:each");
+	callDomMethod(element, "removeAttribute", "x:id");
+	const start = callDomMethod(document, "createComment", `each[${iterable}]`);
+	const end = callDomMethod(document, "createComment", `/each[${iterable}]`);
+	start.slot = callDomMethod(element, "getAttribute", "slot") || "";
+	end.slot = start.slot;
+	const parent = getDomProperty(element, "parentNode");
+	callDomMethod(parent, "insertBefore", start, element);
+	callDomMethod(parent, "insertBefore", end, element);
+	callDomMethod(element, "remove");
+	return {
+		iterable,
+		identifier,
+		element,
+		start,
+		end
+	};
+}
+/**
+* Processes conditional elements.
+* @param {Component} component The component that owns the conditionals.
+* @param {ConditionalCase[][]} conditionals The conditional cases to evaluate.
+*/
+function processConditionals(component, conditionals) {
+	for (const cases of conditionals) {
+		const conditions = [];
+		for (const { condition, element, region } of cases) conditions.push({
+			attached: false,
+			callback: evaluator(component, condition, ["conditional"]),
+			element,
+			region
+		});
+		const getActiveCondition = () => conditions.find((condition) => condition.callback());
+		component.effect(() => {
+			const activeCondition = getActiveCondition();
+			for (const condition of conditions) if (condition === activeCondition) {
+				if (!condition.attached) {
+					const [nestedConditionals, nestedLoops] = parseBlocks(condition.element);
+					EffectScope.collect(component, () => {
+						bind(component, condition.element);
+						processConditionals(component, nestedConditionals);
+						processLoops(component, nestedLoops);
+					}, () => condition === getActiveCondition());
+					condition.attached = true;
+				}
+				condition.region.show();
+			} else condition.region.hide();
+		});
+	}
+}
+/**
+* Processes loop elements.
+* @param {Component} component The component that owns the loops.
+* @param {LoopBlock[]} loops The loop descriptors to render.
+*/
+function processLoops(component, loops) {
+	for (const { iterable, identifier, element, start, end } of loops) {
+		let loopRecords = /* @__PURE__ */ new Map();
+		const callback = evaluator(component, iterable, ["loop"], []);
+		component.effect(() => {
+			const items = callback();
+			if (!Array.isArray(items)) throw new Error(`Iterable "${iterable}" must be an array`);
+			const previousRecords = loopRecords;
+			loopRecords = /* @__PURE__ */ new Map();
+			let previousNode = start;
+			for (const item of items) {
+				if (!(identifier in item)) throw new Error(`Item in "${iterable}" must have a "${identifier}" property`);
+				const id = item[identifier];
+				if (loopRecords.has(id)) throw new Error(`Duplicate identifier "${id}" in "${iterable}"`);
+				let record = previousRecords.get(id);
+				if (record) {
+					const loopComponent = record.component;
+					const state = { ...item };
+					for (const key of record.stateKeys) if (!Object.hasOwn(item, key)) state[key] = void 0;
+					if (loopComponent.initialized) loopComponent.state.set(state);
+					else setInitialState(loopComponent, state);
+				} else {
+					const loopComponent = callDomMethod(element, "cloneNode", true);
+					setInitialState(loopComponent, item);
+					const [nestedConditionals, nestedLoops] = parseBlocks(loopComponent);
+					const dispose = EffectScope.collect(component, () => {
+						bind(component, loopComponent);
+						processConditionals(component, nestedConditionals);
+						processLoops(component, nestedLoops);
+					});
+					const region = new DomRegion(callDomMethod(document, "createComment", "item"), callDomMethod(document, "createComment", "/item"));
+					region.start.slot = start.slot;
+					region.end.slot = end.slot;
+					const fragment = callDomMethod(document, "createDocumentFragment");
+					callDomMethod(fragment, "append", region.start, loopComponent, region.end);
+					record = {
+						component: loopComponent,
+						dispose,
+						region
+					};
+				}
+				record.region.moveBefore(getDomProperty(previousNode, "nextSibling"));
+				previousNode = record.region.end;
+				record.stateKeys = Object.keys(item);
+				loopRecords.set(id, record);
+			}
+			for (const [id, record] of previousRecords) {
+				if (loopRecords.has(id)) continue;
+				record.dispose();
+				record.region.remove();
+			}
+		});
+	}
 }
 
 // src/element.js

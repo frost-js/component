@@ -57,6 +57,7 @@
         "test:ui": "playwright test --ui"
     },
     "dependencies": {
+        "@fr0st/core": "^4.0.2",
         "@fr0st/state": "^1.1.5"
     },
     "devDependencies": {
