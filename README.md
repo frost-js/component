@@ -149,11 +149,7 @@ customElements.define('x-greeting', XGreeting);
 
 JS-defined classes can also opt into shadow DOM with `static shadowMode = 'open'` or `static shadowMode = 'closed'`.
 
-TypeScript note: Frost Component is written in JavaScript and uses JSDoc types, which most editors surface as IntelliSense.
-
 ## Authoring model
-
-Frost Component revolves around a small base class and declarative template bindings.
 
 - Component tag names must begin with `x-`
 - Components must render exactly one root element
@@ -199,13 +195,8 @@ this.saveButton; // <button>
 
 ## Bindings
 
-Binding syntax is context-sensitive rather than "full JavaScript everywhere".
-
-Text interpolation note:
-Use `{key}` for state lookups and `{{ expression }}` for full JavaScript expressions.
-
 - Most non-event bindings treat a bare value as a state lookup, not as arbitrary JavaScript. `:title="label"`, `.service="service"`, `x:bind="text"`, and `x:if="visible"` all resolve through `this.state`.
-- Wrap non-event bindings in braces when you need real JavaScript, such as `:class="({ active: this.state.active })"` or `x:else-if="{ this.state.items.length < 10 }"`.
+- For an expression, use braces as in `x:else-if="{ this.state.items.length < 10 }"`. For an object literal, use parentheses around the object as in `:class="({ active: this.state.active })"`.
 - Event bindings are different: a bare value is a component method name, not a state key. `@click="save"` resolves `save` on the component instance.
 - Event bindings also accept function expressions such as `@remove="(event) => { ... }"` and braced statement bodies such as `@click="{ this.state.count++ }"`.
 
@@ -230,8 +221,6 @@ Use `:attr` for dynamic attributes:
 </button>
 ```
 
-Object literals need braces so they are parsed as JavaScript instead of as a bare state lookup.
-
 You can also bind `class` and `style` from state keys such as `:class="classes"` or `:style="styles"`. `class` bindings support strings, arrays, and object maps. `style` bindings support strings and object maps, with camel-cased properties, dashed properties, and custom properties such as `--accent`.
 
 Standard boolean attributes such as `disabled` are present with an empty value for `true` and removed for `false`. Other attributes preserve boolean values as the strings `"true"` and `"false"`.
@@ -246,7 +235,7 @@ Use `.prop` to assign custom JavaScript properties on DOM elements:
 <button .service="service"></button>
 ```
 
-`.prop` is intentionally limited to custom properties. Built-in DOM properties such as `.value` are not supported.
+Property bindings only support custom properties. For form values, use [`x:bind`](#form-inputs).
 
 Bindings assign `null` and `undefined` directly when cleared, so custom setters receive those values. Ordinary custom properties remain present with the assigned value.
 
@@ -465,8 +454,8 @@ You can call `Component.bootstrap()` more than once. Omitted options keep the cu
 - `component.parentComponent`: the owning parent component instance, if any
 - `component.childComponents`: immediate rendered child components, including elements still awaiting definition
 - `component.connected`: whether the component has entered the connection lifecycle
-- `component.mounted`: whether the runtime currently considers the component mounted in the observed DOM
-- `component.visible`: whether the runtime currently considers the component visible
+- `component.mounted` indicates whether the component is mounted in the observed DOM.
+- `component.visible` indicates whether the component is visible.
 - `component.initialized`: whether state parsing and initial DOM placement have completed; set before `initialize()` and bindings run
 - `component.loaded`: whether the initial wait for child components and deferred loads has completed; adding children afterward does not reset it
 
@@ -584,27 +573,15 @@ Bindings inside a fallback template use the declaring component's state, methods
 
 ## Development
 
-Install dependencies with `npm ci`, then install Playwright browsers with `npx playwright install --with-deps`.
+From a source checkout, run `npm ci` and `npm run build`. The [demo](./examples/index.html) loads templates over HTTP. Start a local server from the repository root.
 
-```bash
-npm test
-npm run lint
-npm run build
-```
-
-`npm test` rebuilds the bundles, then runs the Playwright suite in Chromium, Firefox, and WebKit. `npm run test:browser` runs the suite against the existing bundles, so rebuild after changing source files.
-
-After building, `npm run test:coverage` runs Chromium tests and writes coverage reports to `coverage/`.
-
-`npm run test:headed` and `npm run test:ui` also use the existing bundles and open headed browsers or the Playwright UI.
-
-The [demo](./examples/index.html) fetches its templates over HTTP. After building, you can start a local server with Python 3 from the repository root.
-
-```bash
+```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [`http://127.0.0.1:8000/examples/`](http://127.0.0.1:8000/examples/). Each counter has its own state. The to-do list saves items in local storage.
+Open [the examples](http://127.0.0.1:8000/examples/) in your browser.
+
+See [Contributing](./CONTRIBUTING.md) for linting and test instructions.
 
 ## License
 
